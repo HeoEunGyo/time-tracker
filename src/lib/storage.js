@@ -1,0 +1,97 @@
+// localStorage 저장/불러오기. 화면과 분리되어 있어서 테스트에서는 가짜 저장소를 넣어 쓸 수 있습니다.
+//
+// 저장 형태 (JSON 문자열)
+//   "timetraker.records"  → [{ id, date, startMin, endMin, title, color, memo }, ...]
+//   "timetraker.dayMemos" → [{ date, text }, ...]
+import { sampleRecords, sampleDayMemos } from '../data/sample.js';
+import { normalizeColor } from './colors.js';
+
+export const RECORDS_KEY = 'timetraker.records';
+export const DAY_MEMOS_KEY = 'timetraker.dayMemos';
+export const VIEW_KEY = 'timetraker.view';
+
+function defaultStorage() {
+  return globalThis.localStorage;
+}
+
+/** JSON을 읽습니다. 값이 없거나 깨져 있으면 fallback을 돌려줍니다. */
+function readJSON(key, fallback, storage) {
+  const raw = storage.getItem(key);
+  if (raw === null) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJSON(key, value, storage) {
+  storage.setItem(key, JSON.stringify(value));
+}
+
+// ---------- 기록 ----------
+export function loadRecords(storage = defaultStorage()) {
+  const value = readJSON(RECORDS_KEY, [], storage);
+  if (!Array.isArray(value)) return [];
+  // 색이 hex 값으로 저장된 기록은 같은 번호의 색 이름으로 바꿔서 불러옴 (앱이 다시 저장하면서 고쳐진 값이 남음)
+  return value.map((record) => {
+    const color = normalizeColor(record.color);
+    return color === record.color ? record : { ...record, color };
+  });
+}
+
+export function saveRecords(records, storage = defaultStorage()) {
+  writeJSON(RECORDS_KEY, records, storage);
+}
+
+// ---------- 하루 메모 ----------
+export function loadDayMemos(storage = defaultStorage()) {
+  const value = readJSON(DAY_MEMOS_KEY, [], storage);
+  return Array.isArray(value) ? value : [];
+}
+
+export function saveDayMemos(memos, storage = defaultStorage()) {
+  writeJSON(DAY_MEMOS_KEY, memos, storage);
+}
+
+/** 메모 목록에서 그 날짜의 메모 글을 찾습니다. 없으면 "" */
+export function getDayMemo(memos, date) {
+  return memos.find((memo) => memo.date === date)?.text ?? '';
+}
+
+/** 그 날짜의 메모를 바꾼 "새 목록"을 돌려줍니다 (원래 목록은 건드리지 않음). 빈 글이면 목록에서 뺍니다. */
+export function setDayMemo(memos, date, text) {
+  const others = memos.filter((memo) => memo.date !== date);
+  return text.trim() === '' ? others : [...others, { date, text }];
+}
+
+// ---------- 보기 (일/주/일수) ----------
+// 보이는 날짜 수로 저장합니다: 1 = 일, 7 = 주, 2~6 = 일수
+export function loadView(storage = defaultStorage()) {
+  const value = readJSON(VIEW_KEY, 1, storage);
+  return Number.isInteger(value) && value >= 1 && value <= 7 ? value : 1;
+}
+
+export function saveView(days, storage = defaultStorage()) {
+  writeJSON(VIEW_KEY, days, storage);
+}
+
+// ---------- 새 기록 id ----------
+/** 겹치지 않는 id를 만듭니다. 예) "r-lq3k9x-4f2a" */
+export function createId() {
+  return `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+// ---------- 처음 실행 ----------
+/**
+ * 앱을 처음 켤 때 부릅니다. localStorage가 비어 있을 때(한 번도 저장한 적 없을 때)만 샘플을 넣습니다.
+ * 사용자가 기록을 전부 지운 경우에는 "[]"가 저장되어 있으므로 샘플이 다시 생기지 않습니다.
+ */
+export function initStorage(storage = defaultStorage()) {
+  const isEmpty = storage.getItem(RECORDS_KEY) === null && storage.getItem(DAY_MEMOS_KEY) === null;
+  if (isEmpty) {
+    saveRecords(sampleRecords, storage);
+    saveDayMemos(sampleDayMemos, storage);
+  }
+  return { records: loadRecords(storage), dayMemos: loadDayMemos(storage) };
+}

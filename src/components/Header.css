@@ -1,0 +1,57 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 이전/다음: 36px 흰 원 + 그림자 */
+.header-round-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--bg-white);
+  box-shadow: var(--shadow-card);
+}
+
+/* 날짜 제목: 22 / 600 / 행간 1.4 (텍스트 스타일 목록에 없는 크기라 직접 지정) */
+.header-title {
+  font-size: 22px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-title);
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.header-today {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--primary-10);
+  color: var(--primary-02);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+}
+
+.header-view {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 10px 18px;
+  border-radius: 999px;
+  background: var(--bg-white);
+  box-shadow: var(--shadow-card);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  color: var(--text-main);
+}

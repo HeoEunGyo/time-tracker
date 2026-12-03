@@ -1,0 +1,42 @@
+/* 기본 리셋 + 폰트 규칙 (모든 텍스트 Pretendard, 자간 -2.5%) */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+button,
+input,
+textarea,
+select {
+  font-family: 'Pretendard', sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* 폼 요소는 브라우저 기본 글자 크기·색 대신 부모 것을 따름 */
+button,
+input,
+textarea,
+select {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+body {
+  background: var(--bg-light);
+  color: var(--text-main);
+  font-weight: var(--weight-regular);
+  -webkit-font-smoothing: antialiased;
+}

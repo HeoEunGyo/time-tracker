@@ -1,0 +1,40 @@
+.ds {
+  padding: 40px;
+  background: var(--bg-white);
+  min-height: 100vh;
+}
+
+.ds-section {
+  margin-top: 40px;
+}
+
+.ds-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ds-swatch {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  border: 1px solid var(--gray-regular);
+}
+
+.ds-label {
+  color: var(--text-sub2);
+  margin-top: 6px;
+}
+
+.ds-type-row {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.ds-type-row .ds-label {
+  width: 120px;
+  flex-shrink: 0;
+}

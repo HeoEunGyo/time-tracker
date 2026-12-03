@@ -1,0 +1,124 @@
+/*
+  여러 날 화면 (피그마 '디자인_주', '디자인_일수 3일')
+  흰 카드: 안쪽 여백 24, 모서리 20. 날짜 헤더(20) + 간격 20 + 격자(28×24=672) → 카드 높이 760
+  메모 카드는 흰 카드 아래 24 띄워서. 열 간격 12
+*/
+.multi-day {
+  position: relative;
+  display: flex;
+}
+
+/* 흰 카드 배경 (메모 카드는 카드 밖에 있지만 열과 같이 스크롤해야 해서 배경을 따로 깔아 둠) */
+.multi-day-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 760px;
+  background: var(--bg-white);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+}
+
+/* 시간 라벨 00~23: 스크롤해도 왼쪽에 고정. 위치 = 카드 여백 24 + 헤더 20 + 간격 20 */
+.multi-day-labels {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  width: 28px;
+  margin: 64px 0 0 24px;
+}
+
+/* 가로 스크롤 영역 (스크롤바는 숨김, 멈추면 열 시작에 스냅) */
+.multi-day-scroller {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin-right: 24px;
+  padding: 24px 0 32px; /* 아래 32 = 메모 카드 그림자가 잘리지 않을 여유 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain; /* 트랙패드 스와이프가 '뒤로 가기'로 새지 않게 */
+  scrollbar-width: none;
+}
+
+.multi-day-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.multi-day-track {
+  position: relative;
+  height: 990px; /* 헤더 20 + 20 + 격자 672 + 48 + 메모 230 */
+}
+
+.is-week .multi-day-track {
+  height: 970px; /* 주 화면 메모 카드는 210 */
+}
+
+.multi-day-col {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+}
+
+/* 날짜 헤더 '12.02 수': 날짜 14 / 600 / Text Main, 요일 13 / 400 / Text Sub2, 간격 6 */
+.multi-day-date {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  height: 20px;
+  margin-bottom: 20px;
+  line-height: var(--lh-body);
+  white-space: nowrap;
+}
+
+.multi-day-date-num {
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  color: var(--text-main);
+}
+
+.multi-day-date-day {
+  font-size: 13px;
+  color: var(--text-sub2);
+}
+
+/* 오늘: 연파랑 칩 (헤더 '오늘' 칩과 같은 색) */
+.multi-day-date.is-today {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--primary-10);
+}
+
+.multi-day-date.is-today span {
+  color: var(--primary-02);
+}
+
+/* 토요일 파랑, 일요일 빨강 */
+.multi-day-date.is-sat span {
+  color: var(--primary-03);
+}
+
+.multi-day-date.is-sun span {
+  color: var(--time-01);
+}
+
+/* 날짜별 하루 메모 카드: 흰 배경 + 테두리, 모서리 16, 여백 16. 일수 화면 230 / 주 화면 210 */
+.multi-day-memo {
+  height: 230px;
+  margin-top: 48px; /* 카드 아래 여백 24 + 카드와 메모 사이 24 */
+  padding: 16px;
+  background: var(--bg-white);
+  border: 1px solid var(--gray-regular);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.multi-day-memo.is-short {
+  height: 210px;
+}

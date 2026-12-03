@@ -1,0 +1,8 @@
+/* 화면 프레임 1440 기준: 양옆 40, 위 32, 헤더 아래 28 */
+.app {
+  padding: 32px 40px 40px;
+}
+
+.app-body {
+  margin-top: 28px;
+}

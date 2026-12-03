@@ -1,0 +1,36 @@
+/* 여러 화면에서 같이 쓰는 모양 */
+
+/* 흰 카드 (피그마: 흰 배경, 모서리 20, 그림자 0 6 24 rgba(18,23,51,0.06)) */
+.card {
+  background: var(--bg-white);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  padding: 24px;
+}
+
+/* 입력 필드: 흰 배경 + Gray/Regular 테두리, 모서리 14 */
+.field {
+  display: block;
+  width: 100%;
+  background: var(--bg-white);
+  border: 1px solid var(--gray-regular);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-sub);
+  outline: none;
+  resize: none;
+}
+
+.field::placeholder {
+  color: var(--text-disabled);
+}
+
+/* 필드 위 작은 라벨 (13 / 600 / Text Sub) */
+.field-label {
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  color: var(--text-sub);
+}

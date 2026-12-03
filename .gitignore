@@ -1,0 +1,17 @@
+# 설치된 라이브러리 (npm install 로 다시 만들 수 있음)
+node_modules
+
+# 빌드 결과물 (npm run build 로 다시 만들 수 있음)
+dist
+
+# 비밀 정보가 들어가는 환경 변수 파일
+.env
+.env.*
+!.env.example
+
+# 로그 / 운영체제·에디터 파일
+*.log
+.DS_Store
+Thumbs.db
+.vscode
+.idea

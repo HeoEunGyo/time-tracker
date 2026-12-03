@@ -1,0 +1,13 @@
+/* 피그마 '기록 상세 팝오버': 폭 320, 흰 배경 + Gray/Regular 테두리, 모서리 20, 여백 20, 그림자 0 12 40 14% */
+.record-popover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: 320px;
+  padding: 20px;
+  background: var(--bg-white);
+  border: 1px solid var(--gray-regular);
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(18, 23, 51, 0.14);
+}

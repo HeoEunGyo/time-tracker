@@ -1,0 +1,167 @@
+// 앱: 일 화면 / 여러 날 화면(주, 2~6일)
+// 데이터(기록, 하루 메모)·보기·날짜·선택을 여기서 관리하고, 바뀔 때마다 localStorage에 저장합니다.
+import { useEffect, useRef, useState } from 'react';
+import Header from './components/Header.jsx';
+import DayView from './components/DayView.jsx';
+import MultiDayView from './components/MultiDayView.jsx';
+import RecordPopover from './components/RecordPopover.jsx';
+import RecordDetail from './components/RecordDetail.jsx';
+import { NEW_RECORD_COLOR } from './components/TimeGrid.jsx';
+import { addDays, formatDayTitle, formatRangeTitle, formatMonthDay, weekdayLabel, todayStr } from './lib/date.js';
+import { getRecordsForDate, isOverlap } from './lib/time.js';
+import {
+  initStorage, saveRecords, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
+} from './lib/storage.js';
+import './App.css';
+
+export default function App() {
+  const [initial] = useState(() => initStorage());
+  const [records, setRecords] = useState(initial.records);
+  const [dayMemos, setDayMemos] = useState(initial.dayMemos);
+  const [days, setDays] = useState(() => loadView()); // 1 = 일, 7 = 주, 2~6 = 일수
+  const [date, setDate] = useState(todayStr); // 일 화면의 날짜 / 여러 날 화면의 첫 날짜
+  const [selectedId, setSelectedId] = useState(null);
+  const [popoverDate, setPopoverDate] = useState(null); // 여러 날 화면: 클릭한 블록이 있는 열의 날짜
+  // 시간 팝업에서 수정 중인 임시 값 { id, startMin, endMin }. null이면 팝업 닫힘
+  const [timeDraft, setTimeDraft] = useState(null);
+  const multiRef = useRef(null);
+  const isDay = days === 1;
+
+  // 바뀌면 바로 저장 → 새로고침해도 그대로 남음 (임시 값은 확정 전이라 저장하지 않음)
+  useEffect(() => saveRecords(records), [records]);
+  useEffect(() => saveDayMemos(dayMemos), [dayMemos]);
+
+  // 화면에 보일 기록: 시간 수정 중이면 임시 값을 덮어씌워 미리보기
+  const shownRecords = timeDraft
+    ? records.map((record) => (record.id === timeDraft.id ? { ...record, ...timeDraft } : record))
+    : records;
+
+  // 선택된 기록은 날짜로 자르기 전 "원래 기록"을 넘김 (자정 넘는 기록도 시간이 온전히 보이도록)
+  const selectedRecord = shownRecords.find((record) => record.id === selectedId) ?? null;
+
+  function select(id, colDate = null) {
+    setTimeDraft(null); // 다른 기록을 고르면 수정 중이던 시간은 버림
+    setSelectedId(id);
+    setPopoverDate(colDate);
+  }
+
+  function updateRecord(id, changes) {
+    setRecords((prev) => prev.map((record) => (record.id === id ? { ...record, ...changes } : record)));
+  }
+
+  function deleteRecord(id) {
+    setRecords((prev) => prev.filter((record) => record.id !== id));
+    select(null);
+  }
+
+  // 드래그로 새 기록 만들기 → 만든 기록을 바로 선택 (업무 칸에 입력할 수 있게)
+  function createRecord(recordDate, startMin, endMin) {
+    const record = { id: createId(), date: recordDate, startMin, endMin, title: '', color: NEW_RECORD_COLOR, memo: '' };
+    if (isOverlap(record, records)) return;
+    setRecords((prev) => [...prev, record]);
+    select(record.id, recordDate);
+  }
+
+  function commitTimeDraft() {
+    if (timeDraft) updateRecord(timeDraft.id, { startMin: timeDraft.startMin, endMin: timeDraft.endMin });
+    setTimeDraft(null);
+  }
+
+  // 팝오버 닫기: 업무·색상·메모는 입력할 때 이미 저장됨. 시간 팝업이 열려 있었다면 확정 또는 취소
+  function closePopover({ commitTime }) {
+    if (commitTime) commitTimeDraft();
+    select(null);
+  }
+
+  const timeEdit = {
+    draft: timeDraft,
+    records,
+    onOpen: () =>
+      selectedRecord &&
+      setTimeDraft({ id: selectedRecord.id, startMin: selectedRecord.startMin, endMin: selectedRecord.endMin }),
+    onChange: ({ startMin, endMin }) => setTimeDraft((prev) => ({ ...prev, startMin, endMin })),
+    onCommit: commitTimeDraft,
+    onCancel: () => setTimeDraft(null),
+  };
+
+  // ---------- 날짜 이동 ----------
+  function goTo(target) {
+    if (isDay) setDate(target);
+    else multiRef.current?.scrollToDate(target); // 스크롤이 끝나면 맨 앞 날짜가 date로 들어옴
+  }
+
+  function changeDays(n) {
+    select(null);
+    setDays(n);
+    saveView(n);
+  }
+
+  const title = isDay ? formatDayTitle(date) : formatRangeTitle(date, days);
+
+  return (
+    <div className="app">
+      <Header
+        title={title}
+        onPrev={() => goTo(addDays(date, -days))}
+        onNext={() => goTo(addDays(date, days))}
+        onToday={() => goTo(todayStr())}
+        days={days}
+        onDaysChange={changeDays}
+      />
+      <main
+        className="app-body"
+        onClick={(e) => {
+          // 카드 바깥 빈 배경을 눌러도 선택 해제 (일 화면)
+          if (isDay && (e.target === e.currentTarget || e.target.classList.contains('day-view'))) select(null);
+        }}
+      >
+        {isDay ? (
+          <DayView
+            records={getRecordsForDate(shownRecords, date)}
+            selectedRecord={selectedRecord}
+            onSelect={(id) => select(id)}
+            onCreate={(startMin, endMin) => createRecord(date, startMin, endMin)}
+            onUpdate={updateRecord}
+            onDelete={deleteRecord}
+            timeEdit={timeEdit}
+            dayMemo={getDayMemo(dayMemos, date)}
+            onDayMemoChange={(text) => setDayMemos((prev) => setDayMemo(prev, date, text))}
+          />
+        ) : (
+          <MultiDayView
+            key={days} // 보기(일수)가 바뀌면 새로 그림
+            ref={multiRef}
+            days={days}
+            date={date}
+            records={shownRecords}
+            dayMemos={dayMemos}
+            selectedId={selectedId}
+            onDateChange={setDate}
+            onSelect={(id, colDate) => select(id, colDate)}
+            onCreate={createRecord}
+            onDayMemoChange={(d, text) => setDayMemos((prev) => setDayMemo(prev, d, text))}
+            onHorizontalScroll={() => selectedId && closePopover({ commitTime: true })}
+          />
+        )}
+      </main>
+
+      {!isDay && selectedRecord && (
+        <RecordPopover
+          recordId={selectedRecord.id}
+          anchorDates={[popoverDate, selectedRecord.date].filter(Boolean)}
+          timeEditOpen={!!timeDraft}
+          onClose={closePopover}
+        >
+          <RecordDetail
+            variant="popover"
+            record={selectedRecord}
+            dateLabel={`${formatMonthDay(selectedRecord.date)} ${weekdayLabel(selectedRecord.date)}`}
+            onChange={(changes) => updateRecord(selectedRecord.id, changes)}
+            onDelete={() => deleteRecord(selectedRecord.id)}
+            timeEdit={timeEdit}
+          />
+        </RecordPopover>
+      )}
+    </div>
+  );
+}

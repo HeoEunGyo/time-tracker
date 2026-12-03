@@ -1,0 +1,8 @@
+/* 드래그로 기록을 만들 때 글자가 선택되지 않게 */
+.time-grid {
+  user-select: none;
+}
+
+.time-grid.is-dragging {
+  cursor: col-resize;
+}

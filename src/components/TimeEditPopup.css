@@ -1,0 +1,103 @@
+/* 피그마 '시간 수정 팝오버': 흰 배경 + Gray/Regular 테두리, 모서리 20, 안쪽 여백 16, 행 간격 12 */
+.time-edit-popup {
+  position: absolute;
+  top: calc(100% + 8px); /* 시간 버튼 바로 아래 */
+  left: 0;
+  z-index: 100; /* 패널(색상 줄 포함) 위 맨 위 레이어 */
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-white);
+  border: 1px solid var(--gray-regular);
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(18, 23, 51, 0.14);
+}
+
+/* 한 행: 라벨 + (버튼·입력칸) 간격 16 */
+.time-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* 라벨: 12 / 600 / Text Sub */
+.time-edit-label {
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  letter-spacing: -0.3px;
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
+.time-edit-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ±분 버튼: 평소엔 글자만, 마우스 올리면 BG/Light. 여백 4·8, 모서리 4, 12 / 400 */
+.time-edit-step {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: var(--lh-body);
+  letter-spacing: -0.3px;
+  color: #262626; /* 피그마 값 그대로 (토큰에 없는 색) */
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.time-edit-step:hover:not(:disabled) {
+  background: var(--bg-light);
+}
+
+.time-edit-step:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+/* 시간 입력칸: 흰 배경 + Gray/Regular 테두리, 모서리 12, 여백 10·14, 14 / 400 / Text Main */
+.time-edit-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 14px;
+  background: var(--bg-white);
+  border: 1px solid var(--gray-regular);
+  border-radius: 12px;
+  cursor: text;
+}
+
+.time-edit-input:focus-within {
+  border-color: var(--primary-07);
+}
+
+.time-edit-input input {
+  width: 36px; /* "13:00" 글자 폭 → 칸 전체 66px (피그마와 같음) */
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  font-size: 14px;
+  line-height: var(--lh-body);
+  letter-spacing: -0.35px;
+  color: var(--text-main);
+}
+
+/* 자정을 넘은 종료 시간 앞에 붙는 '다음 날' */
+.time-edit-next-day {
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  color: var(--primary-02);
+  white-space: nowrap;
+}
+
+/* 값을 적용하지 못했을 때 짧은 안내 */
+.time-edit-message {
+  font-size: 12px;
+  line-height: var(--lh-body);
+  color: var(--text-sub2);
+}
