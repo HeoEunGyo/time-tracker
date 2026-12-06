@@ -35,7 +35,7 @@ button {
 }
 
 body {
-  background: var(--bg-light);
+  background: var(--bg-white); /* 2차 디자인: 페이지 배경 흰색 하나 */
   color: var(--text-main);
   font-weight: var(--weight-regular);
   -webkit-font-smoothing: antialiased;

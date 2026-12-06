@@ -111,7 +111,7 @@ export default function App() {
       <main
         className="app-body"
         onClick={(e) => {
-          // 카드 바깥 빈 배경을 눌러도 선택 해제 (일 화면)
+          // 영역 바깥 빈 배경을 눌러도 선택 해제 (일 화면)
           if (isDay && (e.target === e.currentTarget || e.target.classList.contains('day-view'))) select(null);
         }}
       >

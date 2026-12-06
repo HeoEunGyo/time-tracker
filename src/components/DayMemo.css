@@ -1,18 +1,24 @@
+/* 일 화면 메모(2차): 제목 18 / 600, 제목과 내용 사이 16. 입력칸은 테두리·배경 없이 글자만 (14 / 행간 1.45 / Text Main) */
 .day-memo {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   height: 100%;
 }
 
-/* 피그마: 안쪽 여백 16/18, 행간 1.65 */
 .day-memo-input {
   flex: 1;
-  padding: 16px 18px;
-  line-height: 1.65;
+  min-height: 200px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+  line-height: var(--lh-body);
+  color: var(--text-main);
 }
 
-/* 여러 날 화면의 작은 메모 카드: 제목 13 / 600, 간격 10, 입력칸 12 / 행간 1.65 / 여백 8·10 / 모서리 10 */
+/* 여러 날 화면의 작은 메모 카드 (3단계에서 2차 디자인으로 바꿈): 제목 13 / 600, 간격 10, 입력칸 12 / 행간 1.65 / 여백 8·10 / 모서리 10 */
 .day-memo--compact {
   gap: 10px;
 }
@@ -25,8 +31,12 @@
 }
 
 .day-memo--compact .day-memo-input {
+  min-height: 0;
   padding: 8px 10px;
+  border: 1px solid var(--gray-regular);
   border-radius: 10px;
+  background: var(--bg-white);
   font-size: 12px;
   line-height: 1.65;
+  color: var(--text-sub);
 }

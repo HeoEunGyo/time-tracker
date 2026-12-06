@@ -1,46 +1,39 @@
-/* 카드 사이 간격 24, 세 카드 높이는 시간 기록 카드에 맞춰 늘어남 */
+/*
+  2차 일 화면: 카드 없이 [시간 기록 470] │ [메모] — 영역 사이는 1px 세로선(Gray/Regular)
+  세로선은 본문 위에서 아래까지 (영역들이 가장 긴 영역 높이에 맞춰 늘어남)
+*/
 .day-view {
   display: flex;
   align-items: stretch;
-  gap: 24px;
 }
 
-/* 시간 기록 카드: 내용 폭 292 (라벨 28 + 칸 44×6) */
+/* 시간 기록: 폭 470(+ 오른쪽 선 1), 여백 위 20 / 오른쪽 24 / 아래 24, 제목과 격자 사이 12 */
 .day-view-grid {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  width: 471px;
+  padding: 20px 24px 24px 0;
+  border-right: 1px solid var(--gray-regular);
 }
 
+/* 격자 폭 446 = 라벨 28 + 칸 418 */
 .day-view-grid .time-grid {
-  width: 292px;
+  width: 446px;
 }
 
-.day-view-grid-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  line-height: var(--lh-body);
-}
-
-.day-view-grid-title {
-  font-size: 16px;
-  font-weight: var(--weight-semibold);
-  color: var(--text-main);
-}
-
-.day-view-grid-unit {
-  font-size: 12px;
-  color: var(--text-sub2);
-}
-
+/* 기록 상세 패널: 2단계에서 팝오버로 바뀔 때까지 임시로 같은 방식(선으로 구분)으로 둠 */
 .day-view-detail {
   flex-shrink: 0;
-  width: 360px;
+  width: 361px;
+  padding: 20px 24px 24px;
+  border-right: 1px solid var(--gray-regular);
 }
 
+/* 메모: 남는 폭 전부, 여백 위 20 / 왼쪽 24 / 아래 24 */
 .day-view-memo {
   flex: 1;
   min-width: 0;
+  padding: 20px 0 24px 24px;
 }
