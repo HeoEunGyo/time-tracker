@@ -18,25 +18,21 @@
   color: var(--text-main);
 }
 
-/* 여러 날 화면의 작은 메모 카드 (3단계에서 2차 디자인으로 바꿈): 제목 13 / 600, 간격 10, 입력칸 12 / 행간 1.65 / 여백 8·10 / 모서리 10 */
+/* 주·일수 화면 날짜별 메모 (2차): 박스 없이 위 14 / 양옆 12, 간격 8.
+   '메모' 13 / 400 / Text Sub, 내용 13 / 행간 1.45 / Text Main, 비어 있으면 '메모 입력'(Text Disabled) */
 .day-memo--compact {
-  gap: 10px;
+  gap: 8px;
+  padding: 14px 12px 0;
 }
 
 .day-memo-title {
   font-size: 13px;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   line-height: var(--lh-body);
-  color: var(--text-main);
+  color: var(--text-sub);
 }
 
 .day-memo--compact .day-memo-input {
   min-height: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--gray-regular);
-  border-radius: 10px;
-  background: var(--bg-white);
-  font-size: 12px;
-  line-height: 1.65;
-  color: var(--text-sub);
+  font-size: 13px;
 }

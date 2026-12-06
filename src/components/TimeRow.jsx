@@ -36,7 +36,12 @@ export default function TimeRow({ hour, showLabel = true, pieces = [], onSelect 
             <span
               key={`${piece.recordId}-name`}
               className="record-name"
-              style={{ left: `calc(${(piece.from / 60) * 100}% + 8px)` }}
+              style={{
+                // 왼쪽 여백(--name-inset)은 화면마다 다름: 일 8px, 주·일수 6px
+                left: `calc(${(piece.from / 60) * 100}% + var(--name-inset))`,
+                // 첫 조각 폭 — 주·일수 화면에서 이름이 길면 이 폭 안에서 말줄임
+                '--piece-w': `${((piece.to - piece.from) / 60) * 100}%`,
+              }}
             >
               {piece.title}
             </span>

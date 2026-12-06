@@ -1,7 +1,8 @@
 // 여러 날 화면 (주 = 7일, 일수 = 2~6일)
 //
-// [구조]  흰 카드 배경 위에  [시간 라벨 00~23 (고정)] [가로 스크롤 영역: 날짜 열 … ]
-//         날짜 열 = 날짜 헤더 + 시간 격자 + (카드 아래) 하루 메모 카드  → 메모도 열과 같이 스크롤
+// [구조]  [시간 라벨 00~23 (고정)] [가로 스크롤 영역: 날짜 열 … ]
+//         날짜 열 = 날짜 헤더 + 시간 격자 + 날짜별 메모  → 메모도 열과 같이 스크롤
+//         카드·간격 없이 열마다 왼쪽 1px 세로선으로만 구분 (2차 디자인)
 //
 // [무한 스크롤 + 가상화]
 //  - 가로로 아주 긴 트랙(TOTAL일)을 두고, 가운데(CENTER)를 anchor 날짜로 정합니다. i번째 칸 = anchor + (i - CENTER)일
@@ -11,11 +12,10 @@
 import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import TimeGrid from './TimeGrid.jsx';
 import DayMemo from './DayMemo.jsx';
-import { addDays, daysBetween, formatMonthDay, weekdayLabel, weekdayOf, todayStr } from '../lib/date.js';
+import { addDays, daysBetween, formatMonthDay, weekdayLabel, todayStr } from '../lib/date.js';
 import { splitByDay } from '../lib/time.js';
 import './MultiDayView.css';
 
-const GAP = 12; // 열 사이 간격 (피그마)
 const TOTAL = 20000; // 트랙 전체 일수 (약 55년)
 const CENTER = TOTAL / 2;
 const EDGE = 2000; // 끝에서 이만큼 남으면 가운데로 되돌림
@@ -42,9 +42,9 @@ export default function MultiDayView({
   const idleTimer = useRef(null);
   const programmatic = useRef(false); // ◀ ▶ / 오늘 버튼으로 움직이는 중인지
 
-  // 열 폭 = (컨테이너 너비 − 열 간격 × (N−1)) ÷ N
-  const colWidth = width ? (width - GAP * (days - 1)) / days : 0;
-  const step = colWidth + GAP;
+  // 열 폭 = 스크롤 영역 너비 ÷ N  (스크롤 영역 = 전체 폭 − 시간 라벨 폭)
+  const colWidth = width ? width / days : 0;
+  const step = colWidth;
 
   const indexOf = (d) => CENTER + daysBetween(anchor, d);
   const dateAt = (i) => addDays(anchor, i - CENTER);
@@ -155,7 +155,6 @@ export default function MultiDayView({
           pieces={piecesByDate.get(d) ?? EMPTY}
           selectedId={selectedId}
           memoText={memoByDate.get(d) ?? ''}
-          compactMemo={days === 7}
           actions={stable}
         />
       );
@@ -163,8 +162,7 @@ export default function MultiDayView({
   }
 
   return (
-    <div className={`multi-day${days === 7 ? ' is-week' : ''}`}>
-      <div className="multi-day-bg" />
+    <div className="multi-day">
       <div className="multi-day-labels" aria-hidden>
         {HOURS.map((h) => (
           <span key={h} className="time-row-label">
@@ -173,7 +171,7 @@ export default function MultiDayView({
         ))}
       </div>
       <div className="multi-day-scroller" ref={scrollerRef} onScroll={handleScroll}>
-        <div className="multi-day-track" style={{ width: step ? TOTAL * step - GAP : 0 }}>
+        <div className="multi-day-track" style={{ width: step ? TOTAL * step : 0 }}>
           {columns}
         </div>
       </div>
@@ -183,15 +181,14 @@ export default function MultiDayView({
 
 const EMPTY = [];
 
-// 날짜 열 하나: 날짜 헤더 + 시간 격자(일 화면과 같은 TimeGrid) + 하루 메모 카드
-const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, selectedId, memoText, compactMemo, actions }) {
-  const weekday = weekdayOf(date);
-  const tone = isToday ? ' is-today' : weekday === 6 ? ' is-sat' : weekday === 0 ? ' is-sun' : '';
+// 날짜 열 하나: 날짜 헤더 + 시간 격자(일 화면과 같은 TimeGrid) + 날짜별 메모
+const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, selectedId, memoText, actions }) {
   const sorted = useMemo(() => [...pieces].sort((a, b) => a.startMin - b.startMin), [pieces]);
 
   return (
     <div className="multi-day-col" data-col-date={date} style={{ left, width }}>
-      <div className={`multi-day-date${tone}`}>
+      {/* '12.02 수' — 오늘이면 날짜에 파란 칩 */}
+      <div className={`multi-day-date${isToday ? ' is-today' : ''}`}>
         <span className="multi-day-date-num">{formatMonthDay(date)}</span>
         <span className="multi-day-date-day">{weekdayLabel(date)}</span>
       </div>
@@ -202,7 +199,7 @@ const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, 
         onSelect={(id) => actions.select(id, date)}
         onCreate={(s, e) => actions.create(date, s, e)}
       />
-      <section className={`multi-day-memo${compactMemo ? ' is-short' : ''}`}>
+      <section className="multi-day-memo">
         <DayMemo compact value={memoText} onChange={(text) => actions.memoChange(date, text)} />
       </section>
     </div>

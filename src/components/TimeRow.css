@@ -50,7 +50,11 @@
   cursor: pointer;
 }
 
-/* 업무 이름: 막대 왼쪽 8 / 위 8, 12 / 400 / 흰색 */
+/* 업무 이름: 막대 왼쪽 8 / 위 8, 12 / 400 / 흰색 (주·일수 화면은 MultiDayView.css에서 덮어씀) */
+.time-grid {
+  --name-inset: 8px;
+}
+
 .record-name {
   position: absolute;
   top: 7px; /* 행 위쪽 선(1px) 아래부터 재므로 7 = 피그마 8 */
