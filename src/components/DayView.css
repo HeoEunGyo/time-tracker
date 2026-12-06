@@ -29,3 +29,29 @@
   min-width: 0;
   padding: 20px 0 24px 24px;
 }
+
+/*
+  600px 이하 (피그마 'PC 메인 - 일_600이하(반응형)')
+  [시간 기록] 위 / [메모] 아래로 쌓고, 사이는 화면 끝에서 끝까지 가로선.
+  격자는 양옆 여백 40 안에서 폭을 꽉 채움 (기록 블록은 % 위치라 폭에 맞춰 따라감)
+*/
+@media (max-width: 600px) {
+  .day-view {
+    flex-direction: column;
+  }
+
+  .day-view-grid {
+    width: auto;
+    padding: 20px 40px 32px;
+    border-right: none;
+    border-bottom: 1px solid var(--gray-regular);
+  }
+
+  .day-view-grid .time-grid {
+    width: 100%;
+  }
+
+  .day-view-memo {
+    padding: 24px 40px 40px;
+  }
+}

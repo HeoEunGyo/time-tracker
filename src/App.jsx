@@ -109,7 +109,7 @@ export default function App() {
         onDaysChange={changeDays}
       />
       <main
-        className="app-body"
+        className={`app-body${isDay ? ' is-day' : ''}`} // is-day: 600px 이하 반응형 규칙을 일 화면에만 적용
         onClick={(e) => {
           // 영역 바깥 빈 배경을 눌러도 선택 해제 (일 화면)
           if (isDay && (e.target === e.currentTarget || e.target.classList.contains('day-view'))) select(null);

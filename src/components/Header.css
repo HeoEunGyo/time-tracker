@@ -58,3 +58,48 @@
   line-height: var(--lh-body);
   color: var(--text-main);
 }
+
+/*
+  좁은 화면(520px 이하): 날짜 글자와 보기 선택 버튼이 한 줄에 들어가지 않음 → 두 줄로 나눔
+    1줄: [이전] 날짜 [다음]
+    2줄: [오늘] ………… [보기 선택]
+  (그래도 모자라면 날짜 글자 끝을 … 로 줄임)
+*/
+@media (max-width: 520px) {
+  .header {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 4px;
+    height: auto;
+    padding: 16px 40px;
+  }
+
+  /* 안의 버튼들을 헤더 줄에 직접 놓음 (줄 나눔을 위해) */
+  .header-nav {
+    display: contents;
+  }
+
+  .header-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 줄 바꿈: [다음] 버튼 뒤에서 다음 줄로 */
+  .header::after {
+    content: '';
+    order: 4;
+    flex-basis: 100%;
+  }
+
+  /* 둘째 줄: 첫 줄과 8 띄움 */
+  .header-today {
+    order: 5;
+    margin: 8px 0 0;
+  }
+
+  .view-menu {
+    order: 6;
+    margin: 8px 0 0 auto; /* 오른쪽 끝으로 */
+  }
+}
