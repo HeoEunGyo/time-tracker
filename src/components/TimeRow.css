@@ -42,23 +42,37 @@
   border-left: 1px solid var(--gray-light);
 }
 
-/* 기록 막대: 높이 32, 행 위쪽 선까지 덮음(-1px). 2차 디자인은 투명도 없이 원래 색 */
+/*
+  기록 막대 — 일 / 주 / 일수 화면이 모두 이 규칙 하나를 씀 (여기만 고치면 전부 바뀜)
+  높이 32, 행 위쪽 선까지 덮음(-1px). 불투명도: 기본 70%, 선택(팝오버 열림) 90%
+*/
 .record-block {
   position: absolute;
   top: -1px;
   height: 32px;
+  opacity: 0.7;
   cursor: pointer;
 }
 
-/* 업무 이름: 막대 왼쪽 8 / 위 8, 12 / 400 / 흰색 (주·일수 화면은 MultiDayView.css에서 덮어씀) */
+.record-block.is-selected {
+  opacity: 0.9;
+}
+
+/*
+  업무 이름 (모든 화면 공통): 막대 왼쪽 6 / 위 7, 11 / 400 / 흰색.
+  막대와 따로 그려서 투명도가 적용되지 않음. 첫 조각 폭을 넘으면 말줄임(…)
+*/
 .time-grid {
-  --name-inset: 8px;
+  --name-inset: 6px;
 }
 
 .record-name {
   position: absolute;
-  top: 7px; /* 행 위쪽 선(1px) 아래부터 재므로 7 = 피그마 8 */
-  font-size: 12px;
+  top: 6px; /* 행 위쪽 선(1px) 아래부터 재므로 6 = 피그마 7 */
+  max-width: calc(var(--piece-w) - 2 * var(--name-inset));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
   line-height: var(--lh-body);
   color: var(--text-white);
   white-space: nowrap;

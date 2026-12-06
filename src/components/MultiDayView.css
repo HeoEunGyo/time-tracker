@@ -48,7 +48,6 @@
   flex-direction: column;
   border-left: 1px solid var(--gray-regular);
   scroll-snap-align: start;
-  --name-inset: 6px; /* 업무 이름 왼쪽 여백 */
 }
 
 /* 날짜 헤더 '12.02 수': 높이 48, 왼쪽 12, 간격 6. 날짜 18 / 600 / Text Main, 요일 14 / 400 / Text Sub2 */
@@ -85,23 +84,7 @@
   color: var(--primary-02);
 }
 
-/* 기록 막대: 기본 70%, 선택 시 90% (피그마 주·일수 화면) */
-.multi-day-col .record-block {
-  opacity: 0.7;
-}
-
-.multi-day-col .record-block.is-selected {
-  opacity: 0.9;
-}
-
-/* 업무 이름: 11 / 위 7(선 아래부터 6). 첫 조각 폭을 넘으면 말줄임(…) */
-.multi-day-col .record-name {
-  top: 6px;
-  max-width: calc(var(--piece-w) - 12px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 11px;
-}
+/* 기록 막대·업무 이름 모양은 TimeRow.css (일 화면과 같은 규칙) */
 
 /* 날짜별 메모: 박스 없이, 격자 아래 선 밑에. 높이는 --day-memo-height (내용이 넘치면 칸 안에서 스크롤) */
 .multi-day-memo {
