@@ -31,6 +31,8 @@ export default function MultiDayView({
   onDateChange,
   onSelect,
   onCreate,
+  onResizeMove,
+  onResizeEnd,
   onDayMemoChange,
   onHorizontalScroll,
 }) {
@@ -127,11 +129,13 @@ export default function MultiDayView({
 
   // 콜백은 ref에 담아 두고 열에는 바뀌지 않는 함수만 넘김 → 열이 쓸데없이 다시 그려지지 않음
   const handlers = useRef();
-  handlers.current = { onSelect, onCreate, onDayMemoChange };
+  handlers.current = { onSelect, onCreate, onResizeMove, onResizeEnd, onDayMemoChange };
   const stable = useMemo(
     () => ({
       select: (id, d) => handlers.current.onSelect(id, d),
       create: (d, s, e) => handlers.current.onCreate(d, s, e),
+      resizeMove: (id, d, edge, minute) => handlers.current.onResizeMove(id, d, edge, minute),
+      resizeEnd: (commit) => handlers.current.onResizeEnd(commit),
       memoChange: (d, text) => handlers.current.onDayMemoChange(d, text),
     }),
     []
@@ -198,6 +202,8 @@ const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, 
         showLabel={false}
         onSelect={(id) => actions.select(id, date)}
         onCreate={(s, e) => actions.create(date, s, e)}
+        onResizeMove={(id, edge, minute) => actions.resizeMove(id, date, edge, minute)}
+        onResizeEnd={actions.resizeEnd}
       />
       <section className="multi-day-memo">
         <DayMemo compact value={memoText} onChange={(text) => actions.memoChange(date, text)} />

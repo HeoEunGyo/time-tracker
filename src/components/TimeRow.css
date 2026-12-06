@@ -64,3 +64,21 @@
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* 시간 고치기 핸들: 블록 끝에서 안쪽으로 8px, 보이지 않는 잡는 영역. 올리면 ↔ 커서 */
+.record-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  max-width: 50%; /* 아주 짧은 조각에서도 시작·끝 핸들이 서로 겹치지 않게 */
+  cursor: ew-resize;
+}
+
+.record-handle--start {
+  left: 0;
+}
+
+.record-handle--end {
+  right: 0;
+}

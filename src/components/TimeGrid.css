@@ -6,3 +6,24 @@
 .time-grid.is-dragging {
   cursor: col-resize;
 }
+
+/* 블록 끝을 끌어 시간 고치는 중: 어디에 있든 ↔ 커서 */
+.time-grid.is-resizing,
+.time-grid.is-resizing * {
+  cursor: ew-resize;
+}
+
+/* 마우스 옆 시간 표시 (예: 13:00 – 15:30): 12 / 600 / 흰 글자, Text Main 배경, 모서리 6 */
+.time-grid-tip {
+  position: fixed;
+  z-index: 1100; /* 팝오버(1000)보다 위 */
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--text-main);
+  color: var(--text-white);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  white-space: nowrap;
+  pointer-events: none;
+}

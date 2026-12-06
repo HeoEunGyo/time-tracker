@@ -7,8 +7,8 @@ import MultiDayView from './components/MultiDayView.jsx';
 import RecordPopover from './components/RecordPopover.jsx';
 import RecordDetail from './components/RecordDetail.jsx';
 import { NEW_RECORD_COLOR } from './components/TimeGrid.jsx';
-import { addDays, formatDayTitle, formatRangeTitle, formatMonthDay, weekdayLabel, todayStr } from './lib/date.js';
-import { getRecordsForDate, isOverlap } from './lib/time.js';
+import { addDays, daysBetween, formatDayTitle, formatRangeTitle, formatMonthDay, weekdayLabel, todayStr } from './lib/date.js';
+import { getRecordsForDate, isOverlap, resizeRecord, MINUTES_PER_DAY } from './lib/time.js';
 import {
   initStorage, saveRecords, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
 } from './lib/storage.js';
@@ -26,6 +26,9 @@ export default function App() {
   const [popoverDate, setPopoverDate] = useState(null); // 클릭한 블록이 있는 날짜(열) — 팝오버를 그 블록 옆에 띄우기 위해
   // 시간 팝업에서 수정 중인 임시 값 { id, startMin, endMin }. null이면 팝업 닫힘
   const [timeDraft, setTimeDraft] = useState(null);
+  // 블록 끝을 끌어 시간 고치는 중인 임시 값 { id, startMin, endMin }. 놓으면 저장, Esc면 버림
+  const [resizeDraft, setResizeDraft] = useState(null);
+  const resizeDraftRef = useRef(null);
   const multiRef = useRef(null);
   const isDay = days === 1;
   // 반응형: 기준 폭 이하이면 맨 바깥에 class를 붙임 (기준 숫자는 lib/breakpoints.js)
@@ -37,8 +40,10 @@ export default function App() {
   useEffect(() => saveDayMemos(dayMemos), [dayMemos]);
 
   // 화면에 보일 기록: 시간 수정 중이면 임시 값을 덮어씌워 미리보기
-  const shownRecords = timeDraft
-    ? records.map((record) => (record.id === timeDraft.id ? { ...record, ...timeDraft } : record))
+  // (블록 끝을 끄는 중이어도 마찬가지)
+  const drafts = [timeDraft, resizeDraft].filter(Boolean);
+  const shownRecords = drafts.length
+    ? records.map((record) => drafts.reduce((r, d) => (d.id === r.id ? { ...r, ...d } : r), record))
     : records;
 
   // 선택된 기록은 날짜로 자르기 전 "원래 기록"을 넘김 (자정 넘는 기록도 시간이 온전히 보이도록)
@@ -77,6 +82,26 @@ export default function App() {
     if (commitTime) commitTimeDraft();
     select(null);
   }
+
+  // 블록 시작/끝 핸들 끌기. gridDate = 끌고 있는 격자(날짜 열)의 날짜, minute = 그 격자에서 마우스 위치(분)
+  const resize = {
+    move(id, gridDate, edge, minute) {
+      const record = records.find((r) => r.id === id); // 끌기 전 원래 기록 기준으로 계산
+      if (!record) return null;
+      // 격자 날짜 기준 분 → 기록 날짜 기준 분 (자정 넘는 기록을 다음 날 칸에서 끌 때 +1440)
+      const target = minute + daysBetween(record.date, gridDate) * MINUTES_PER_DAY;
+      const draft = { id, ...resizeRecord(record, edge, target, records) };
+      resizeDraftRef.current = draft;
+      setResizeDraft(draft);
+      return draft;
+    },
+    end(commit) {
+      const draft = resizeDraftRef.current;
+      if (commit && draft) updateRecord(draft.id, { startMin: draft.startMin, endMin: draft.endMin }); // → localStorage 저장
+      resizeDraftRef.current = null;
+      setResizeDraft(null);
+    },
+  };
 
   const timeEdit = {
     draft: timeDraft,
@@ -127,6 +152,8 @@ export default function App() {
             selectedId={selectedId}
             onSelect={(id) => select(id, date)}
             onCreate={(startMin, endMin) => createRecord(date, startMin, endMin)}
+            onResizeMove={(id, edge, minute) => resize.move(id, date, edge, minute)}
+            onResizeEnd={resize.end}
             dayMemo={getDayMemo(dayMemos, date)}
             onDayMemoChange={(text) => setDayMemos((prev) => setDayMemo(prev, date, text))}
           />
@@ -142,6 +169,8 @@ export default function App() {
             onDateChange={setDate}
             onSelect={(id, colDate) => select(id, colDate)}
             onCreate={createRecord}
+            onResizeMove={resize.move}
+            onResizeEnd={resize.end}
             onDayMemoChange={(d, text) => setDayMemos((prev) => setDayMemo(prev, d, text))}
             onHorizontalScroll={() => selectedId && closePopover({ commitTime: true })}
           />

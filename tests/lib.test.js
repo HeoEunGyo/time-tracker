@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   snapTo5, isOverlap, formatTime, formatRange, formatDuration, splitByDay, getRecordsForDate,
-  formatTimeLabel, parseTimeInput, resolveEndInput, checkTimeRange,
+  formatTimeLabel, parseTimeInput, resolveEndInput, checkTimeRange, resizeRecord,
 } from '../src/lib/time.js';
 import { normalizeColor } from '../src/lib/colors.js';
 import { addDays, daysBetween, formatRangeTitle, formatMonthDay, weekdayLabel } from '../src/lib/date.js';
@@ -197,3 +197,35 @@ test('tokens.css 의 --time-01~16 값 = colors.js 지금 팔레트(3차)', async
   fromCss.forEach((hex, i) => assert.equal(normalizeColor(hex), `time-${String(i + 1).padStart(2, '0')}`));
   assert.deepEqual(fromCss.slice(8), ['#00bfa5', '#00c853', '#63d818', '#a5df00', '#fbc900', '#ffab00', '#ff6d00', '#dd2c00']);
 });
+
+// ---------- resizeRecord (블록 끝을 끌어 시간 수정) ----------
+{
+  const day = '2026-12-02';
+  const a = rec('a', day, t(9), t(10, 40)); // 오전 업무 09:00~10:40
+  const b = rec('b', day, t(13), t(15, 25)); // 강의 13:00~15:25
+  const c = rec('c', day, t(17), t(18)); // 17:00~18:00
+  const all = [a, b, c];
+  const cases = [
+    ['끝 15:32로 끌기 → 15:30 (5분 스냅)', b, 'end', t(15, 32), [t(13), t(15, 30)]],
+    ['끝 15:33로 끌기 → 15:35 (5분 스냅)', b, 'end', t(15, 33), [t(13), t(15, 35)]],
+    ['끝을 다른 줄 16:20으로 → 13:00~16:20', b, 'end', t(16, 20), [t(13), t(16, 20)]],
+    ['끝을 17:30(다음 기록 안)까지 → 17:00에서 멈춤', b, 'end', t(17, 30), [t(13), t(17)]],
+    ['끝을 시작보다 앞(12:00)으로 → 13:05 (최소 5분)', b, 'end', t(12), [t(13), t(13, 5)]],
+    ['시작 12:10으로 끌기 → 12:10~15:25', b, 'start', t(12, 8), [t(12, 10), t(15, 25)]],
+    ['시작을 10:00(앞 기록 안)까지 → 10:40에서 멈춤', b, 'start', t(10), [t(10, 40), t(15, 25)]],
+    ['시작을 끝보다 뒤(16:00)로 → 15:20 (최소 5분)', b, 'start', t(16), [t(15, 20), t(15, 25)]],
+    ['시작을 00:00보다 앞(-20분)으로 → 00:00', a, 'start', -20, [0, t(10, 40)]],
+    ['시작을 10:30으로 (앞 기록 끝 10:40과 맞닿은 곳에서 멈춤) → 10:40~15:25', b, 'start', t(10, 30), [t(10, 40), t(15, 25)]],
+  ];
+  for (const [name, record, edge, target, [startMin, endMin]] of cases) {
+    test(`resizeRecord: ${name}`, () => assert.deepEqual(resizeRecord(record, edge, target, all), { startMin, endMin }));
+  }
+  test('resizeRecord: 23:00~23:55 끝을 24:00(1440)까지 → 23:00~24:00', () =>
+    assert.deepEqual(resizeRecord(rec('n', day, t(23), t(23, 55)), 'end', 1440, []), { startMin: t(23), endMin: 1440 }));
+  test('resizeRecord: 자정 넘는 23:00~다음 날 01:30, 다음 날 칸에서 끝을 02:00(1560)으로 → 23:00~1560', () =>
+    assert.deepEqual(resizeRecord(rec('n', day, t(23), 1530), 'end', 1560, []), { startMin: t(23), endMin: 1560 }));
+  test('resizeRecord: 다음 날 00:30에 시작하는 기록이 있으면 23:00~23:55 끝을 01:00(1500)으로 → 1470(다음 날 00:30)에서 멈춤', () =>
+    assert.deepEqual(resizeRecord(rec('n', day, t(23), t(23, 55)), 'end', 1500, [rec('m', '2026-12-03', 30, 90)]), { startMin: t(23), endMin: 1470 }));
+  test('resizeRecord: 앞 기록이 10:41에 끝나면(1분 단위) 시작을 10:40으로 → 10:41에서 멈춤', () =>
+    assert.deepEqual(resizeRecord(b, 'start', t(10, 40), [rec('x', day, t(10), t(10, 41)), b]), { startMin: t(10, 41), endMin: t(15, 25) }));
+}

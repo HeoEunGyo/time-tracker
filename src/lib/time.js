@@ -152,3 +152,37 @@ export function splitByHour(startMin, endMin) {
   }
   return pieces;
 }
+
+export const MIN_LENGTH = SNAP_STEP; // 기록 최소 길이 5분
+
+/**
+ * 기록 블록의 시작/끝을 마우스로 끌어 시간을 바꿀 때, 실제로 적용될 시간을 계산합니다.
+ *  - edge: 'start'(시작 핸들) | 'end'(끝 핸들)
+ *  - targetMin: 마우스 위치의 시간 (record.date 00:00부터의 분. 다음 날이면 1440 이상)
+ * 규칙: 5분 스냅 / 최소 길이 5분(시작이 끝을 넘거나 같아질 수 없음) /
+ *       다른 기록과 겹치기 바로 앞에서 멈춤 / 시작은 그 날짜 00:00~23:55 안, 길이는 24시간까지
+ * 돌려주는 값: { startMin, endMin }
+ *   예) 13:00~15:25, 끝을 15:32로 끌면 → 13:00~15:30
+ *       13:00~15:25, 시작을 10:00으로 끌었는데 앞 기록이 10:40에 끝나면 → 10:40~15:25
+ */
+export function resizeRecord(record, edge, targetMin, records) {
+  const others = records.filter((other) => other.id !== record.id).map((other) => toAbsolute(other, record.date));
+  const target = snapTo5(targetMin);
+  const clamp = (value, lo, hi) => Math.min(Math.max(value, lo), hi);
+
+  if (edge === 'start') {
+    // 앞쪽 한계: 00:00, 그리고 지금 시작보다 앞에서 끝나는 기록 중 가장 늦게 끝나는 것
+    const lo = Math.max(0, ...others.filter((o) => o.end <= record.startMin).map((o) => o.end));
+    // 뒤쪽 한계: 끝 − 5분, 그리고 그 날짜 안(23:55)
+    const hi = Math.min(record.endMin - MIN_LENGTH, MINUTES_PER_DAY - SNAP_STEP);
+    return { startMin: clamp(target, lo, hi), endMin: record.endMin };
+  }
+
+  // 끝 핸들 — 앞쪽 한계: 시작 + 5분 / 뒤쪽 한계: 시작 + 24시간, 그리고 지금 끝 뒤에서 시작하는 기록 중 가장 이른 것
+  const lo = record.startMin + MIN_LENGTH;
+  const hi = Math.min(
+    record.startMin + MINUTES_PER_DAY,
+    ...others.filter((o) => o.start >= record.endMin).map((o) => o.start)
+  );
+  return { startMin: record.startMin, endMin: clamp(target, lo, hi) };
+}
