@@ -45,6 +45,7 @@
   --gray-regular: #e5e5ec;
 
   /* BG */
+  --bg-lightest: #fafaff; /* 피그마 BG/Lightest — 페이지 배경 */
   --bg-light: #f7f7fb;
   --bg-regular: #f1f1f5;
   --bg-white: #ffffff;

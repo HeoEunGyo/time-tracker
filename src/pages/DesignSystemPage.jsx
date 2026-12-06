@@ -6,7 +6,7 @@ const groups = [
   { title: 'Time', names: Array.from({ length: 16 }, (_, i) => `time-${String(i + 1).padStart(2, '0')}`) },
   {
     title: 'Text · Gray · BG',
-    names: ['text-main', 'text-white', 'text-sub', 'text-sub2', 'text-disabled', 'gray-light', 'gray-regular', 'bg-light', 'bg-regular'],
+    names: ['text-main', 'text-white', 'text-sub', 'text-sub2', 'text-disabled', 'gray-light', 'gray-regular', 'bg-lightest', 'bg-light', 'bg-regular'],
   },
 ];
 
