@@ -1,9 +1,13 @@
-/* 피그마 '시간 수정 팝오버': 흰 배경 + Gray/Regular 테두리, 모서리 20, 안쪽 여백 16, 행 간격 12 */
+/*
+  피그마 '시간 수정 팝오버': 흰 배경 + Gray/Regular 테두리, 모서리 20, 안쪽 여백 16, 행 간격 12
+  위치: 시간 칩 오른쪽 11, 칩보다 8 위 (기록 상세 팝오버 밖으로 걸쳐 나옴).
+  화면 밖으로 나가면 JS(TimeEditPopup)가 안쪽으로 밀어 넣음
+*/
 .time-edit-popup {
   position: absolute;
-  top: calc(100% + 8px); /* 시간 버튼 바로 아래 */
-  left: 0;
-  z-index: 100; /* 패널(색상 줄 포함) 위 맨 위 레이어 */
+  top: -8px;
+  left: 123px;
+  z-index: 100; /* 기록 상세 팝오버 안에서 맨 위 */
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -58,20 +62,21 @@
   cursor: default;
 }
 
-/* 시간 입력칸: 흰 배경 + Gray/Regular 테두리, 모서리 12, 여백 10·14, 14 / 400 / Text Main */
+/* 시간 입력칸: 업무·메모 입력칸과 같은 2차 스타일 — 테두리 없이 BG/Light, 모서리 8, 여백 11·15, 14 / 400 / Text Main
+   (테두리 1px이 빠진 만큼 여백을 1px씩 늘려 피그마와 크기(66×42)를 맞춤) */
 .time-edit-input {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 10px 14px;
-  background: var(--bg-white);
-  border: 1px solid var(--gray-regular);
-  border-radius: 12px;
+  padding: 11px 15px;
+  background: var(--bg-light);
+  border-radius: 8px;
   cursor: text;
 }
 
+/* 입력 중일 때는 안쪽 선으로 표시 (크기는 그대로) */
 .time-edit-input:focus-within {
-  border-color: var(--primary-07);
+  box-shadow: inset 0 0 0 1px var(--primary-07);
 }
 
 .time-edit-input input {

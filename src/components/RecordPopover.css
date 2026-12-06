@@ -3,7 +3,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 50;
+  z-index: 1000; /* 화면 맨 위 레이어 (보기 선택 메뉴 등보다 위) */
   width: 320px;
   padding: 20px;
   background: var(--bg-white);

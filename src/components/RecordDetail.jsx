@@ -1,5 +1,5 @@
 // 기록 상세: 업무 / 시간 / 색상 / 메모 / 기록 삭제.
-// 일 화면에서는 가운데 패널, 주·일수 화면(5단계)에서는 팝오버 안에서 같은 내용을 씁니다.
+// 일 / 주 / 일수 화면 모두 블록 옆 팝오버(RecordPopover) 안에 들어갑니다.
 // 입력하는 즉시 onChange로 올려 보내서 왼쪽 블록에 바로 반영되고 저장됩니다.
 import { useEffect, useRef } from 'react';
 import ColorPicker from './ColorPicker.jsx';
@@ -8,8 +8,8 @@ import { formatTimeLabel, formatDuration } from '../lib/time.js';
 import './RecordDetail.css';
 
 // timeEdit: 시간 팝업 관련 { draft, records, onOpen, onChange, onCommit, onCancel }. draft가 있으면 팝업이 열린 상태
-// variant: 'panel'(일 화면 가운데 패널) | 'popover'(여러 날 화면 팝오버 — 글자·간격이 조금 작고, 제목 옆에 날짜)
-export default function RecordDetail({ record, onChange, onDelete, timeEdit, variant = 'panel', dateLabel }) {
+// dateLabel: 오른쪽 위에 보일 날짜 (예: '12.02 수')
+export default function RecordDetail({ record, onChange, onDelete, timeEdit, dateLabel }) {
   const titleRef = useRef(null);
 
   // 방금 드래그로 만든(업무 이름이 빈) 기록이면 업무 칸에 바로 입력할 수 있게
@@ -23,9 +23,9 @@ export default function RecordDetail({ record, onChange, onDelete, timeEdit, var
   }
 
   return (
-    <div className={`record-detail record-detail--${variant}`}>
+    <div className="record-detail">
       <div className="record-detail-header">
-        <h2 className={variant === 'panel' ? 't-title-5' : 'record-detail-title'}>기록 상세</h2>
+        <h2 className="record-detail-title">기록 상세</h2>
         {dateLabel && <span className="record-detail-date">{dateLabel}</span>}
       </div>
 

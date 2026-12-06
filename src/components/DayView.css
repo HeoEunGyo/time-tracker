@@ -23,14 +23,6 @@
   width: 446px;
 }
 
-/* 기록 상세 패널: 2단계에서 팝오버로 바뀔 때까지 임시로 같은 방식(선으로 구분)으로 둠 */
-.day-view-detail {
-  flex-shrink: 0;
-  width: 361px;
-  padding: 20px 24px 24px;
-  border-right: 1px solid var(--gray-regular);
-}
-
 /* 메모: 남는 폭 전부, 여백 위 20 / 왼쪽 24 / 아래 24 */
 .day-view-memo {
   flex: 1;

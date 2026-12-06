@@ -4,11 +4,14 @@
 // 바꾼 값은 draft(임시 값)로만 올려 보내서 격자에 미리보기로 보이고, 확정/취소는 App이 처리합니다.
 //  - 팝업 바깥(격자 제외)을 누르면 → onCommit (저장하고 닫기)
 //  - 격자의 칸이나 기록을 누르면, 또는 Esc → onCancel (원래 시간으로)
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatTime, parseTimeInput, resolveEndInput, checkTimeRange } from '../lib/time.js';
 import './TimeEditPopup.css';
 
 const STEPS = [-5, -1, +1, +5];
+const CHIP_GAP = 11; // 시간 칩 오른쪽과 팝업 사이 (피그마)
+const TOP = -8; // 칩 위쪽보다 8 위 (피그마)
+const MARGIN = 16; // 화면 가장자리 여유
 
 const REASON_TEXT = {
   order: '시작은 종료보다 앞이어야 해요',
@@ -24,6 +27,32 @@ export default function TimeEditPopup({ record, draft, records, onChange, onComm
   // 최신 콜백을 ref에 담아 두고, 문서 전체 리스너는 한 번만 붙입니다.
   const handlers = useRef({ onCommit, onCancel });
   handlers.current = { onCommit, onCancel };
+
+  // 위치: 기본은 칩 오른쪽. 화면 오른쪽·아래로 나가면 안쪽으로 밀어 넣음.
+  // 기록 상세 팝오버가 자기 위치를 먼저 다시 잡은 뒤에 재야 해서 queueMicrotask로 한 박자 늦춤(그려지기 전이라 깜빡이지 않음)
+  useLayoutEffect(() => {
+    function place() {
+      const popup = popupRef.current;
+      const chip = popup?.parentElement.querySelector('[data-time-chip]');
+      if (!popup || !chip) return;
+      // 1) 기본 위치에 놓고 화면 기준 사각형을 잰 뒤
+      popup.style.left = `${chip.offsetWidth + CHIP_GAP}px`;
+      popup.style.top = `${TOP}px`;
+      const rect = popup.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      // 2) 화면 안에 들어오도록 옮길 거리 계산 (오른쪽·아래가 넘치면 왼쪽·위로, 그래도 왼쪽·위 끝은 넘지 않게)
+      let dx = Math.min(0, vw - MARGIN - rect.right);
+      dx = Math.max(dx, MARGIN - rect.left);
+      let dy = Math.min(0, vh - MARGIN - rect.bottom);
+      dy = Math.max(dy, MARGIN - rect.top);
+      popup.style.left = `${chip.offsetWidth + CHIP_GAP + dx}px`;
+      popup.style.top = `${TOP + dy}px`;
+    }
+    queueMicrotask(place);
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  });
 
   useEffect(() => {
     function handlePointerDown(e) {

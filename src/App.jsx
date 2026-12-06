@@ -21,7 +21,7 @@ export default function App() {
   const [days, setDays] = useState(() => loadView()); // 1 = 일, 7 = 주, 2~6 = 일수
   const [date, setDate] = useState(todayStr); // 일 화면의 날짜 / 여러 날 화면의 첫 날짜
   const [selectedId, setSelectedId] = useState(null);
-  const [popoverDate, setPopoverDate] = useState(null); // 여러 날 화면: 클릭한 블록이 있는 열의 날짜
+  const [popoverDate, setPopoverDate] = useState(null); // 클릭한 블록이 있는 날짜(열) — 팝오버를 그 블록 옆에 띄우기 위해
   // 시간 팝업에서 수정 중인 임시 값 { id, startMin, endMin }. null이면 팝업 닫힘
   const [timeDraft, setTimeDraft] = useState(null);
   const multiRef = useRef(null);
@@ -117,13 +117,11 @@ export default function App() {
       >
         {isDay ? (
           <DayView
+            date={date}
             records={getRecordsForDate(shownRecords, date)}
-            selectedRecord={selectedRecord}
-            onSelect={(id) => select(id)}
+            selectedId={selectedId}
+            onSelect={(id) => select(id, date)}
             onCreate={(startMin, endMin) => createRecord(date, startMin, endMin)}
-            onUpdate={updateRecord}
-            onDelete={deleteRecord}
-            timeEdit={timeEdit}
             dayMemo={getDayMemo(dayMemos, date)}
             onDayMemoChange={(text) => setDayMemos((prev) => setDayMemo(prev, date, text))}
           />
@@ -145,7 +143,8 @@ export default function App() {
         )}
       </main>
 
-      {!isDay && selectedRecord && (
+      {/* 기록 상세 팝오버: 일 / 주 / 일수 화면 공통. 클릭한 블록 옆에 뜸 */}
+      {selectedRecord && (
         <RecordPopover
           recordId={selectedRecord.id}
           anchorDates={[popoverDate, selectedRecord.date].filter(Boolean)}
@@ -153,7 +152,6 @@ export default function App() {
           onClose={closePopover}
         >
           <RecordDetail
-            variant="popover"
             record={selectedRecord}
             dateLabel={`${formatMonthDay(selectedRecord.date)} ${weekdayLabel(selectedRecord.date)}`}
             onChange={(changes) => updateRecord(selectedRecord.id, changes)}
