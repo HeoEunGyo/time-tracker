@@ -12,6 +12,8 @@ import { getRecordsForDate, isOverlap } from './lib/time.js';
 import {
   initStorage, saveRecords, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
 } from './lib/storage.js';
+import { BREAKPOINTS } from './lib/breakpoints.js';
+import useMaxWidth from './hooks/useMaxWidth.js';
 import './App.css';
 
 export default function App() {
@@ -26,6 +28,9 @@ export default function App() {
   const [timeDraft, setTimeDraft] = useState(null);
   const multiRef = useRef(null);
   const isDay = days === 1;
+  // 반응형: 기준 폭 이하이면 맨 바깥에 class를 붙임 (기준 숫자는 lib/breakpoints.js)
+  const isStacked = useMaxWidth(BREAKPOINTS.stacked);
+  const isHeaderTwoRows = useMaxWidth(BREAKPOINTS.headerTwoRows);
 
   // 바뀌면 바로 저장 → 새로고침해도 그대로 남음 (임시 값은 확정 전이라 저장하지 않음)
   useEffect(() => saveRecords(records), [records]);
@@ -99,7 +104,7 @@ export default function App() {
   const title = isDay ? formatDayTitle(date) : formatRangeTitle(date, days);
 
   return (
-    <div className="app">
+    <div className={`app${isStacked ? ' is-stacked' : ''}${isHeaderTwoRows ? ' is-header-2rows' : ''}`}>
       <Header
         title={title}
         onPrev={() => goTo(addDays(date, -days))}
@@ -109,7 +114,7 @@ export default function App() {
         onDaysChange={changeDays}
       />
       <main
-        className={`app-body${isDay ? ' is-day' : ''}`} // is-day: 600px 이하 반응형 규칙을 일 화면에만 적용
+        className={`app-body${isDay ? ' is-day' : ''}`} // is-day: 좁은 화면(is-stacked) 규칙을 일 화면에만 적용
         onClick={(e) => {
           // 영역 바깥 빈 배경을 눌러도 선택 해제 (일 화면)
           if (isDay && (e.target === e.currentTarget || e.target.classList.contains('day-view'))) select(null);

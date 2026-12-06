@@ -7,9 +7,8 @@
   padding: 0 40px;
 }
 
-/* 600px 이하 · 일 화면: 본문 양옆 여백을 각 영역 안으로 옮김 → 영역 사이 가로선이 화면 끝에서 끝까지 (DayView.css) */
-@media (max-width: 600px) {
-  .app-body.is-day {
-    padding: 0;
-  }
+/* 좁은 화면(is-stacked, 기준 폭은 lib/breakpoints.js) · 일 화면:
+   본문 양옆 여백을 각 영역 안으로 옮김 → 영역 사이 가로선이 화면 끝에서 끝까지 (DayView.css) */
+.is-stacked .app-body.is-day {
+  padding: 0;
 }
