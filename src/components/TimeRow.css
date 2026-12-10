@@ -43,19 +43,106 @@
 }
 
 /*
-  기록 막대 — 일 / 주 / 일수 화면이 모두 이 규칙 하나를 씀 (여기만 고치면 전부 바뀜)
-  높이 32, 행 위쪽 선까지 덮음(-1px). 불투명도: 기본 70%, 선택(팝오버 열림) 90%
+  기록 막대 — 일 / 주 / 일수 화면, 계획 / 기록 칸이 모두 이 규칙 하나를 씀 (여기만 고치면 전부 바뀜)
+  불투명도: 기본 70%, 선택(팝오버 열림) 90%
+
+  [블록 모양] 어떤 class가 붙을지는 lib/time.js 의 blockShape가 정함
+  - 위아래로 --block-gap(1px)씩 들임 → 행과 행 사이 틈 2px
+  - block-inset-l / block-inset-r: 행 중간에서 시작·끝나는 쪽을 1px 들임 → 같은 행의 다른 블록과 틈 2px
+  - block-round-tl/tr/bl/br: 바깥 모서리만 --radius-block(4px)
+  - .record-link: 같은 블록의 위 행 조각과 겹치는 범위에서 행 사이 틈을 메움 → 계단 모양도 한 덩어리
+  - .record-fillet: 안쪽으로 꺾이는(오목한) 모서리를 --radius-block 곡선으로 채움
+  위치: --from(시작 %), --len(길이 %) 은 TimeRow.jsx가 넣어 줌
 */
-.record-block {
+.record-block,
+.record-link,
+.record-name {
+  --il: 0px; /* 왼쪽 들임 */
+  --ir: 0px; /* 오른쪽 들임 */
+  left: calc(var(--from) + var(--il));
+}
+
+.record-block,
+.record-link,
+.record-fillet {
   position: absolute;
-  top: -1px;
-  height: 32px;
+  width: calc(var(--len) - var(--il) - var(--ir));
   opacity: 0.7;
   cursor: pointer;
 }
 
-.record-block.is-selected {
+/* 들임: 위 기본값(0px)보다 선택자를 강하게 써서 규칙 순서가 바뀌어도 이 값이 이기게 함 */
+:is(.record-block, .record-link, .record-name).block-inset-l {
+  --il: var(--block-gap);
+}
+
+:is(.record-block, .record-link, .record-name).block-inset-r {
+  --ir: var(--block-gap);
+}
+
+/* 행 위쪽 선(1px, top -1px 자리)부터 행 끝까지 32px 중 위아래 --block-gap씩 뺀 높이 */
+.record-block {
+  top: calc(-1px + var(--block-gap));
+  height: calc(32px - 2 * var(--block-gap));
+}
+
+/* 위 행 조각 아래 끝 ~ 이 행 조각 위 끝 사이 틈(2 × --block-gap)을 그대로 덮음 (겹치지 않아 진해지지 않음) */
+.record-link {
+  top: calc(-1px - var(--block-gap));
+  height: calc(2 * var(--block-gap));
+}
+
+.record-block.is-selected,
+.record-link.is-selected,
+.record-fillet.is-selected {
   opacity: 0.9;
+}
+
+.record-block.block-round-tl { border-top-left-radius: var(--radius-block); }
+.record-block.block-round-tr { border-top-right-radius: var(--radius-block); }
+.record-block.block-round-bl { border-bottom-left-radius: var(--radius-block); }
+.record-block.block-round-br { border-bottom-right-radius: var(--radius-block); }
+
+/*
+  안쪽 꺾임 채움: 크기 --radius-block 정사각형을 블록 색으로 칠하고,
+  블록에서 먼 쪽 꼭짓점을 중심으로 반지름 --radius-block 원을 오려 냄 → 오목한 곡선
+  --x: 꺾이는 지점(%). 왼쪽 꺾임은 지점의 왼쪽, 오른쪽 꺾임은 지점의 오른쪽에 붙음 (들임만큼 보정)
+  below: 위 행이 더 넓음 → 위 행 아래 끝(연결 틈 시작)부터 아래로
+  above: 이 행이 더 넓음 → 이 행 블록 위 끝에서 위로
+  블록·연결 조각과 겹치지 않는 자리라 투명도가 진해지지 않음. 클릭은 아래 칸으로 통과
+*/
+.record-fillet {
+  width: var(--radius-block);
+  height: var(--radius-block);
+  cursor: default;
+  pointer-events: none;
+  --cut: radial-gradient(
+    circle at var(--cx) var(--cy),
+    transparent calc(var(--radius-block) - 0.5px),
+    #000 var(--radius-block)
+  );
+  -webkit-mask: var(--cut);
+  mask: var(--cut);
+}
+
+.record-fillet--left {
+  left: calc(var(--x) + var(--block-gap) - var(--radius-block));
+  --cx: 0%;
+}
+
+.record-fillet--right {
+  left: calc(var(--x) - var(--block-gap));
+  --cx: 100%;
+}
+
+.record-fillet--below {
+  top: calc(-1px - var(--block-gap));
+  --cy: 100%;
+}
+
+.record-fillet--above {
+  top: calc(-1px + var(--block-gap) - var(--radius-block));
+  --cy: 0%;
 }
 
 /*
@@ -68,8 +155,9 @@
 
 .record-name {
   position: absolute;
-  top: 6px; /* 행 위쪽 선(1px) 아래부터 재므로 6 = 피그마 7 */
-  max-width: calc(var(--piece-w) - 2 * var(--name-inset));
+  margin-left: var(--name-inset);
+  top: calc(6px + var(--block-gap)); /* 막대 위 끝(-1px + 틈)에서 7 아래 = 피그마 7 */
+  max-width: calc(var(--len) - var(--il) - var(--ir) - 2 * var(--name-inset));
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 11px;

@@ -8,7 +8,7 @@
 // records 는 이 날짜에 보이는 조각들(getRecordsForDate 결과)입니다.
 import { useEffect, useRef, useState } from 'react';
 import TimeRow from './TimeRow.jsx';
-import { splitByHour, snapTo5, formatTime, MINUTES_PER_DAY, MIN_LENGTH } from '../lib/time.js';
+import { splitByHour, blockShape, snapTo5, formatTime, MINUTES_PER_DAY, MIN_LENGTH } from '../lib/time.js';
 import { DEFAULT_COLOR } from '../lib/colors.js';
 import './TimeGrid.css';
 
@@ -46,7 +46,7 @@ export default function TimeGrid({ records, selectedId, onSelect, onCreate, onRe
     }
 
     // 2) 빈 칸 → 새 기록 만들기 시작
-    if (!onCreate || e.target.closest('.record-block')) return;
+    if (!onCreate || e.target.closest('.record-block, .record-link')) return; // 블록·연결 조각 위는 제외
     const anchor = minuteAt(e);
     // 이미 있는 기록 안에서는 시작하지 않음
     if (records.some((r) => r.startMin < anchor && anchor < r.endMin)) return;
@@ -124,6 +124,7 @@ export default function TimeGrid({ records, selectedId, onSelect, onCreate, onRe
   const piecesByHour = Array.from({ length: 24 }, () => []);
   for (const record of shown) {
     const hourPieces = splitByHour(record.startMin, record.endMin);
+    const shapes = blockShape(hourPieces, record); // 둥근 모서리·줄 사이 연결·틈 (lib/time.js)
     const canResize = !!onResizeMove && record.id !== '__new__';
     hourPieces.forEach((piece, index) => {
       piecesByHour[piece.hour].push({
@@ -133,6 +134,7 @@ export default function TimeGrid({ records, selectedId, onSelect, onCreate, onRe
         color: record.color,
         selected: record.id === selectedId || record.id === '__new__' || record.id === resize?.id,
         isFirst: index === 0,
+        shape: shapes[index],
         // 핸들: 기록의 진짜 시작/끝이 이 날짜에 있을 때만 (자정을 넘어 이어지는 쪽 끝에는 없음)
         startHandle: canResize && index === 0 && !record.continuesFromPrev,
         endHandle: canResize && index === hourPieces.length - 1 && !record.continuesToNext,

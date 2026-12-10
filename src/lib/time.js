@@ -153,6 +153,81 @@ export function splitByHour(startMin, endMin) {
   return pieces;
 }
 
+/**
+ * 한 블록이 시간 행마다 나뉜 조각들(splitByHour 결과)의 "모양"을 정합니다.
+ * 계단 모양이어도 한 덩어리로 보이게 하고, 다른 블록과는 틈을 두기 위한 정보입니다.
+ *
+ * 조각마다 돌려주는 값:
+ *  - round: { tl, tr, bl, br }  둥글게 할 모서리 (바깥 모서리만 true. 위/아래 조각과 이어지는 쪽, 안쪽으로 꺾인 모서리는 false)
+ *  - insetLeft / insetRight      왼쪽/오른쪽 끝을 틈만큼 들일지 (같은 행에 다른 블록이 붙을 수 있는 쪽 = 행 중간에서 시작·끝나는 쪽)
+ *  - link: { from, to, insetLeft, insetRight } | null
+ *        바로 위 행 조각과 겹치는 가로 범위(분). 두 행 사이 틈을 이 범위만큼 메워서 줄이 끊겨 보이지 않게 함
+ *  - fillets: [{ x, side, at }, ...]  안쪽으로 꺾이는(오목한) 모서리 — 위 행과 이 행이 만나는 곳에서만 생김
+ *        x: 꺾이는 지점(분, link의 왼쪽 또는 오른쪽 끝)
+ *        side: 'left'  → 꺾이는 지점의 왼쪽에 채움 / 'right' → 오른쪽에 채움
+ *        at:   'below' → 위 행 조각이 더 넓어서, 위 행 아래쪽 바깥(이 행 쪽)에 채움
+ *              'above' → 이 행 조각이 더 넓어서, 이 행 위쪽 바깥(위 행 쪽)에 채움
+ *        화면에서는 이 자리에 반지름 크기의 작은 조각을 칠하고 둥글게 오려서 오목한 곡선을 만듭니다(TimeRow.css)
+ *
+ * cont.continuesFromPrev / continuesToNext: 자정을 넘어 이어지는 블록이면 그쪽 끝 모서리는 둥글게 하지 않음
+ *
+ * 예) 11:00~13:20 → 조각 [11시 0~60, 12시 0~60, 13시 0~20]
+ *     11시: 위 두 모서리만 둥글게
+ *     12시: 오른쪽 아래만 둥글게 (13시 조각이 20분까지라 그 오른쪽이 바깥으로 드러남), link 0~60
+ *     13시: 아래 두 모서리만 둥글게, 오른쪽 끝 들임, link 0~20,
+ *           fillets [{ x: 20, side: 'right', at: 'below' }]  ← 12시 아래·13시 오른쪽이 만나는 안쪽 꺾임
+ */
+// 안쪽 꺾임을 그리는 최소 폭(분). 이어지는 폭이나 계단 한 칸이 이보다 좁으면(시간을 1분 단위로 직접 입력한 경우)
+// 4px 곡선이 들어갈 자리가 없어 오히려 어색해 보이므로 그리지 않습니다.
+export const FILLET_MIN = 5;
+
+/**
+ * 위 행 조각(prev)과 이 행 조각(piece)이 이어지는 곳 양 끝의 안쪽 꺾임. 양쪽 끝이 같으면 꺾이지 않음.
+ * 참고: splitByHour 조각은 항상 [시작~60], [0~60], [0~끝] 모양이라 실제로는
+ *       'left/above'(위 행이 행 중간에서 시작)와 'right/below'(아래 행이 행 중간에서 끝남) 두 가지만 생깁니다.
+ *       나머지 두 경우는 모양 계산을 일반적으로 맞춰 두기 위한 대비용입니다.
+ */
+export function innerCorners(prev, piece, overlapFrom, overlapTo) {
+  const fillets = [];
+  if (overlapTo - overlapFrom < FILLET_MIN) return fillets;
+  const wide = (a, b) => a - b >= FILLET_MIN; // 한쪽이 다른 쪽보다 충분히 넓을 때만
+  if (wide(piece.from, prev.from)) fillets.push({ x: overlapFrom, side: 'left', at: 'below' });
+  if (wide(prev.from, piece.from)) fillets.push({ x: overlapFrom, side: 'left', at: 'above' });
+  if (wide(prev.to, piece.to)) fillets.push({ x: overlapTo, side: 'right', at: 'below' });
+  if (wide(piece.to, prev.to)) fillets.push({ x: overlapTo, side: 'right', at: 'above' });
+  return fillets;
+}
+
+export function blockShape(pieces, { continuesFromPrev = false, continuesToNext = false } = {}) {
+  return pieces.map((piece, i) => {
+    const prev = pieces[i - 1];
+    const next = pieces[i + 1];
+    const topOpen = !prev && !continuesFromPrev; // 위쪽이 블록의 진짜 시작
+    const bottomOpen = !next && !continuesToNext; // 아래쪽이 블록의 진짜 끝
+    const overlapFrom = prev ? Math.max(prev.from, piece.from) : 0;
+    const overlapTo = prev ? Math.min(prev.to, piece.to) : 0;
+    // 모서리 바로 위(아래)에 같은 블록 조각이 이어져 있으면 각지게, 아니면 바깥 모서리라 둥글게
+    // (왼쪽 모서리 x = from, 오른쪽 모서리 x = to 가 위/아래 조각 범위 안에 들어가는지로 판단)
+    const coversLeft = (p) => p.from <= piece.from && piece.from < p.to;
+    const coversRight = (p) => p.from < piece.to && piece.to <= p.to;
+    return {
+      round: {
+        tl: prev ? !coversLeft(prev) : topOpen,
+        tr: prev ? !coversRight(prev) : topOpen,
+        bl: next ? !coversLeft(next) : bottomOpen,
+        br: next ? !coversRight(next) : bottomOpen,
+      },
+      insetLeft: piece.from > 0,
+      insetRight: piece.to < 60,
+      link:
+        prev && overlapFrom < overlapTo
+          ? { from: overlapFrom, to: overlapTo, insetLeft: overlapFrom > 0, insetRight: overlapTo < 60 }
+          : null,
+      fillets: prev && overlapFrom < overlapTo ? innerCorners(prev, piece, overlapFrom, overlapTo) : [],
+    };
+  });
+}
+
 export const MIN_LENGTH = SNAP_STEP; // 기록 최소 길이 5분
 
 /**

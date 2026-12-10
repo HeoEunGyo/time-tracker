@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   snapTo5, isOverlap, formatTime, formatRange, formatDuration, splitByDay, getRecordsForDate,
   formatTimeLabel, parseTimeInput, resolveEndInput, checkTimeRange, resizeRecord,
+  blockShape, splitByHour, innerCorners,
 } from '../src/lib/time.js';
 import { normalizeColor } from '../src/lib/colors.js';
 import { addDays, daysBetween, formatRangeTitle, formatMonthDay, weekdayLabel } from '../src/lib/date.js';
@@ -261,3 +262,129 @@ test('tokens.css 의 --time-01~16 값 = colors.js 지금 팔레트(3차)', async
   test('resizeRecord: 앞 기록이 10:41에 끝나면(1분 단위) 시작을 10:40으로 → 10:41에서 멈춤', () =>
     assert.deepEqual(resizeRecord(b, 'start', t(10, 40), [rec('x', day, t(10), t(10, 41)), b]), { startMin: t(10, 41), endMin: t(15, 25) }));
 }
+
+// ---------- 3차 2단계: 블록 모양(둥근 모서리·이어짐·틈) ----------
+const shapeOf = (s, e, cont) => blockShape(splitByHour(s, e), cont);
+const corners = (shape) => Object.entries(shape.round).filter(([, v]) => v).map(([k]) => k).join(',');
+test('blockShape: 13:00~14:00 (한 행 꽉 채움) → 네 모서리 둥글게, 들임 없음, 연결 없음', () => {
+  const [a] = shapeOf(t(13), t(14));
+  assert.equal(corners(a), 'tl,tr,bl,br');
+  assert.deepEqual([a.insetLeft, a.insetRight, a.link], [false, false, null]);
+});
+test('blockShape: 14:20~14:40 (행 중간) → 네 모서리 둥글게, 양쪽 끝 들임(다른 블록과 2px 틈)', () => {
+  const [a] = shapeOf(t(14, 20), t(14, 40));
+  assert.equal(corners(a), 'tl,tr,bl,br');
+  assert.deepEqual([a.insetLeft, a.insetRight], [true, true]);
+});
+test('blockShape: 11:00~13:20 (계단) → 11시 위 두 모서리 / 12시 오른쪽 아래 / 13시 아래 두 모서리', () => {
+  const [a, b, c] = shapeOf(t(11), t(13, 20));
+  assert.equal(corners(a), 'tl,tr');
+  assert.equal(corners(b), 'br');
+  assert.equal(corners(c), 'bl,br');
+});
+test('blockShape: 11:00~13:20 → 줄 사이 연결: 12시 0~60, 13시 0~20(오른쪽 끝 들임)', () => {
+  const [a, b, c] = shapeOf(t(11), t(13, 20));
+  assert.equal(a.link, null);
+  assert.deepEqual(b.link, { from: 0, to: 60, insetLeft: false, insetRight: false });
+  assert.deepEqual(c.link, { from: 0, to: 20, insetLeft: false, insetRight: true });
+  assert.deepEqual([c.insetLeft, c.insetRight], [false, true]);
+});
+test('blockShape: 07:30~08:40 → 7시 위 두 모서리+오른쪽 아래, 8시 왼쪽 위+아래 두 모서리, 연결 30~40', () => {
+  const [a, b] = shapeOf(t(7, 30), t(8, 40));
+  assert.equal(corners(a), 'tl,tr,br'); // 왼쪽 아래(30분 지점)는 안쪽으로 꺾이는 모서리 → 각지게
+  assert.equal(corners(b), 'tl,bl,br'); // 오른쪽 위(40분 지점)도 안쪽으로 꺾임 → 각지게
+  assert.deepEqual(b.link, { from: 30, to: 40, insetLeft: true, insetRight: true });
+});
+test('blockShape: 08:40~09:30 (위아래가 겹치지 않음) → 연결 없음, 떨어진 두 조각 모두 네 모서리 둥글게', () => {
+  const [a, b] = shapeOf(t(8, 40), t(9, 30));
+  assert.equal(b.link, null);
+  assert.equal(corners(a), 'tl,tr,bl,br');
+  assert.equal(corners(b), 'tl,tr,bl,br');
+});
+test('blockShape: 08:40~09:40 (끝과 시작이 딱 맞닿음, 겹침 0) → 연결 없음, 네 모서리 모두 둥글게', () => {
+  const [a, b] = shapeOf(t(8, 40), t(9, 40));
+  assert.equal(b.link, null);
+  assert.equal(corners(a), 'tl,tr,bl,br');
+  assert.equal(corners(b), 'tl,tr,bl,br');
+});
+test('blockShape: 자정에서 이어지는 조각(00:00~01:30, 전날에서 넘어옴) → 맨 위 모서리는 각지게', () => {
+  const [a, b] = shapeOf(0, t(1, 30), { continuesFromPrev: true });
+  assert.equal(corners(a), 'br');
+  assert.equal(corners(b), 'bl,br');
+});
+test('blockShape: 다음 날로 이어지는 조각(23:00~24:00) → 아래 모서리는 각지게', () => {
+  const [a] = shapeOf(t(23), t(24), { continuesToNext: true });
+  assert.equal(corners(a), 'tl,tr');
+});
+
+// ---------- 3차 2단계 보완: 안쪽(오목한) 모서리 ----------
+test('blockShape 안쪽 모서리: 13:00~14:00 (한 행) → 없음', () => {
+  assert.deepEqual(shapeOf(t(13), t(14))[0].fillets, []);
+});
+test('blockShape 안쪽 모서리: 11:00~13:00 (꽉 찬 두 행, 직사각형) → 없음', () => {
+  assert.deepEqual(shapeOf(t(11), t(13)).flatMap((p) => p.fillets), []);
+});
+test('blockShape 안쪽 모서리: 11:00~13:20 → 13시 행 20분 지점 오른쪽 아래에 1개', () => {
+  const [a, b, c] = shapeOf(t(11), t(13, 20));
+  assert.deepEqual(a.fillets, []);
+  assert.deepEqual(b.fillets, []); // 11시·12시는 폭이 같아 꺾이지 않음
+  assert.deepEqual(c.fillets, [{ x: 20, side: 'right', at: 'below' }]);
+});
+test('blockShape 안쪽 모서리: 07:30~08:40 → 30분 지점 왼쪽(위 행이 좁음) + 40분 지점 오른쪽(아래 행이 좁음)', () => {
+  const [, b] = shapeOf(t(7, 30), t(8, 40));
+  assert.deepEqual(b.fillets, [
+    { x: 30, side: 'left', at: 'above' },
+    { x: 40, side: 'right', at: 'below' },
+  ]);
+});
+test('blockShape 안쪽 모서리: 07:00~08:40 (오전 업무) → 40분 지점 오른쪽 아래 1개', () => {
+  const [, b] = shapeOf(t(7), t(8, 40));
+  assert.deepEqual(b.fillets, [{ x: 40, side: 'right', at: 'below' }]);
+});
+test('blockShape 안쪽 모서리: 08:40~09:30 (위아래가 떨어짐) → 없음', () => {
+  assert.deepEqual(shapeOf(t(8, 40), t(9, 30)).flatMap((p) => p.fillets), []);
+});
+test('blockShape 안쪽 모서리: 07:30~09:00 → 8시 행 30분 지점 왼쪽 위 1개', () => {
+  const [, b] = shapeOf(t(7, 30), t(9));
+  assert.deepEqual(b.fillets, [{ x: 30, side: 'left', at: 'above' }]);
+});
+test('blockShape: 안쪽 모서리가 있는 자리의 바깥 모서리는 각지게(이어짐) — 07:30~08:40 7시 왼쪽 아래, 8시 오른쪽 위', () => {
+  const [a, b] = shapeOf(t(7, 30), t(8, 40));
+  assert.equal(a.round.bl, false);
+  assert.equal(b.round.tr, false);
+});
+test('innerCorners: 네 가지 경우 직접 확인 — 위 행이 왼쪽으로 넓음 → left/below, 오른쪽으로 넓음 → right/below', () => {
+  assert.deepEqual(innerCorners({ from: 0, to: 60 }, { from: 20, to: 40 }, 20, 40), [
+    { x: 20, side: 'left', at: 'below' },
+    { x: 40, side: 'right', at: 'below' },
+  ]);
+});
+test('innerCorners: 아래 행이 양쪽으로 넓음 → left/above, right/above', () => {
+  assert.deepEqual(innerCorners({ from: 20, to: 40 }, { from: 0, to: 60 }, 20, 40), [
+    { x: 20, side: 'left', at: 'above' },
+    { x: 40, side: 'right', at: 'above' },
+  ]);
+});
+test('blockShape 안쪽 모서리: 07:00~08:59 (계단 한 칸 1분, 직접 입력) → 그리지 않음', () => {
+  assert.deepEqual(shapeOf(t(7), t(8, 59)).flatMap((p) => p.fillets), []);
+});
+test('blockShape 안쪽 모서리: 07:01~08:30 → 1분짜리 왼쪽 계단은 안 그림, 30분 지점 오른쪽 아래만', () => {
+  assert.deepEqual(shapeOf(t(7, 1), t(8, 30)).flatMap((p) => p.fillets), [{ x: 30, side: 'right', at: 'below' }]);
+});
+test('blockShape 안쪽 모서리: 07:58~08:59 (이어지는 폭 1분) → 그리지 않음', () => {
+  assert.deepEqual(shapeOf(t(7, 58), t(8, 59)).flatMap((p) => p.fillets), []);
+});
+test('blockShape 안쪽 모서리: 07:00~08:55 (계단 한 칸 5분 = 최소) → 55분 지점 오른쪽 아래 1개', () => {
+  assert.deepEqual(shapeOf(t(7), t(8, 55))[1].fillets, [{ x: 55, side: 'right', at: 'below' }]);
+});
+test('blockShape 안쪽 모서리: 07:50~08:55 (이어지는 폭 5분 = 최소) → 50분 왼쪽 위 + 55분 오른쪽 아래', () => {
+  assert.deepEqual(shapeOf(t(7, 50), t(8, 55))[1].fillets, [
+    { x: 50, side: 'left', at: 'above' },
+    { x: 55, side: 'right', at: 'below' },
+  ]);
+});
+test('blockShape 안쪽 모서리: 전날에서 이어진 00:00~01:20 → 1시 행 20분 지점 오른쪽 아래 1개', () => {
+  const [a, b] = shapeOf(0, t(1, 20), { continuesFromPrev: true });
+  assert.deepEqual(a.fillets, []);
+  assert.deepEqual(b.fillets, [{ x: 20, side: 'right', at: 'below' }]);
+});
