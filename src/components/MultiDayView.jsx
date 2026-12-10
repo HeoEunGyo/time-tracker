@@ -2,7 +2,7 @@
 //
 // [구조]  [시간 라벨 00~23 (고정)] [가로 스크롤 영역: 날짜 열 … ]
 //         날짜 열 = 날짜 헤더 + 시간 격자 + 날짜별 메모  → 메모도 열과 같이 스크롤
-//         카드·간격 없이 열마다 왼쪽 1px 세로선으로만 구분 (2차 디자인)
+//         열 사이는 --col-gap(8px) 간격으로 구분 (3차 디자인, 세로선 없음)
 //
 // [무한 스크롤 + 가상화]
 //  - 가로로 아주 긴 트랙(TOTAL일)을 두고, 가운데(CENTER)를 anchor 날짜로 정합니다. i번째 칸 = anchor + (i - CENTER)일
@@ -14,6 +14,7 @@ import TimeGrid from './TimeGrid.jsx';
 import DayMemo from './DayMemo.jsx';
 import { addDays, daysBetween, formatMonthDay, weekdayLabel, todayStr } from '../lib/date.js';
 import { splitByDay } from '../lib/time.js';
+import { columnWidth, parsePx, nearestIndex, firstIndex } from '../lib/layout.js';
 import './MultiDayView.css';
 
 const TOTAL = 20000; // 트랙 전체 일수 (약 55년)
@@ -39,14 +40,16 @@ export default function MultiDayView({
   const scrollerRef = useRef(null);
   const [anchor, setAnchor] = useState(date); // CENTER 칸의 날짜
   const [width, setWidth] = useState(0); // 스크롤 영역 너비
+  const [gap, setGap] = useState(0); // 열 사이 간격 (tokens.css --col-gap 에서 읽음)
   const [first, setFirst] = useState(CENTER); // 화면 맨 앞 칸 번호
   const currentDate = useRef(date); // 지금 맨 앞 날짜 (스크롤이 알려준 값)
   const idleTimer = useRef(null);
   const programmatic = useRef(false); // ◀ ▶ / 오늘 버튼으로 움직이는 중인지
 
-  // 열 폭 = 스크롤 영역 너비 ÷ N  (스크롤 영역 = 전체 폭 − 시간 라벨 폭)
-  const colWidth = width ? width / days : 0;
-  const step = colWidth;
+  // 열 폭 = (스크롤 영역 너비 − 간격 × (N − 1)) ÷ N  (스크롤 영역 = 전체 폭 − 시간 라벨 폭)
+  // 한 칸 이동 거리(step) = 열 폭 + 간격 → 열 위치·스크롤 위치·스냅이 모두 이 값을 기준으로 함
+  const colWidth = columnWidth(width, days, gap);
+  const step = colWidth ? colWidth + gap : 0;
 
   const indexOf = (d) => CENTER + daysBetween(anchor, d);
   const dateAt = (i) => addDays(anchor, i - CENTER);
@@ -54,9 +57,14 @@ export default function MultiDayView({
   // 창 크기가 바뀌면 너비 다시 재기
   useLayoutEffect(() => {
     const el = scrollerRef.current;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    const measure = () => {
+      // clientWidth는 정수로 반올림되므로, 화면 확대(125% 등)에서도 7칸이 딱 맞게 소수점까지 잼
+      setWidth(el.getBoundingClientRect().width);
+      setGap(parsePx(getComputedStyle(el).getPropertyValue('--col-gap')));
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
-    setWidth(el.clientWidth);
+    measure();
     return () => observer.disconnect();
   }, []);
 
@@ -80,7 +88,7 @@ export default function MultiDayView({
         onDateChange(target);
         return;
       }
-      const now = Math.round(el.scrollLeft / step);
+      const now = nearestIndex(el.scrollLeft, step);
       if (index === now) return;
       // 한 화면보다 멀면 한 화면 앞까지 바로 옮긴 뒤 마지막 한 화면만 부드럽게 (1년 전으로 가도 금방 도착)
       if (Math.abs(index - now) > days) el.scrollLeft = (index - Math.sign(index - now) * days) * step;
@@ -93,8 +101,8 @@ export default function MultiDayView({
 
   function handleScroll() {
     const x = scrollerRef.current.scrollLeft;
-    setFirst(Math.floor(x / step)); // 같은 값이면 React가 다시 그리지 않음
-    const nearest = Math.round(x / step);
+    setFirst(firstIndex(x, step)); // 같은 값이면 React가 다시 그리지 않음
+    const nearest = nearestIndex(x, step);
     const nearestDate = dateAt(nearest);
     if (nearestDate !== currentDate.current) {
       currentDate.current = nearestDate;

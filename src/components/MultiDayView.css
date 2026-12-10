@@ -1,8 +1,9 @@
 /*
-  여러 날 화면 (피그마 'PC 메인 - 주', 'PC 메인 - 일수 3일') — 2차 디자인
-  [시간 라벨 28] [날짜 열 × N]. 카드·간격 없이 열마다 왼쪽 1px 세로선(Gray/Regular)
+  여러 날 화면 (피그마 'PC 메인 - 주', 'PC 메인 - 일수 3일') — 3차 디자인
+  [시간 라벨 28] [날짜 열 × N]. 열 사이는 --col-gap(8px) 간격, 세로선 없음 (3차)
   열 = 날짜 헤더 48 + 격자 24×32 (+ 마지막 선 1) + 날짜별 메모(--day-memo-height)
-  열 폭 = (전체 폭 − 시간 라벨 28) ÷ N  → 2~7일 모두 같은 규칙
+  열 폭 = (스크롤 영역 폭 − 간격 × (N − 1)) ÷ N, 스크롤 영역 = 전체 폭 − 시간 라벨 28
+  → 2~7일 모두 같은 규칙. 계산은 lib/layout.js 의 columnWidth, 열 위치는 MultiDayView.jsx
 */
 .multi-day {
   --day-memo-height: 400px; /* 날짜별 메모 칸 높이 — 이 숫자만 바꾸면 됨 */
@@ -39,14 +40,13 @@
   height: calc(48px + 769px + var(--day-memo-height)); /* 헤더 48 + 격자 769 + 메모 */
 }
 
-/* 날짜 열: 왼쪽 세로선만 (맨 오른쪽 열 바깥에는 선 없음 — 다음 열의 선은 화면 밖이라 안 보임) */
+/* 날짜 열: 선 없이 간격(--col-gap)으로만 나뉨. 위치·폭은 MultiDayView.jsx가 (열 폭 + 간격) 단위로 정함 */
 .multi-day-col {
   position: absolute;
   top: 0;
   bottom: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--gray-regular);
   scroll-snap-align: start;
 }
 

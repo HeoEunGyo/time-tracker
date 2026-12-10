@@ -8,6 +8,7 @@ import {
   blockShape, splitByHour, innerCorners,
 } from '../src/lib/time.js';
 import { normalizeColor } from '../src/lib/colors.js';
+import { columnWidth, parsePx, nearestIndex, firstIndex } from '../src/lib/layout.js';
 import { addDays, daysBetween, formatRangeTitle, formatMonthDay, weekdayLabel } from '../src/lib/date.js';
 import {
   initStorage, loadRecords, saveRecords, loadDayMemos, getDayMemo, setDayMemo, RECORDS_KEY, loadView, saveView,
@@ -387,4 +388,32 @@ test('blockShape 안쪽 모서리: 전날에서 이어진 00:00~01:20 → 1시 �
   const [a, b] = shapeOf(0, t(1, 20), { continuesFromPrev: true });
   assert.deepEqual(a.fillets, []);
   assert.deepEqual(b.fillets, [{ x: 20, side: 'right', at: 'below' }]);
+});
+
+// ---------- 3차 3단계: 칸 사이 간격 ----------
+test('columnWidth(1372, 7, 8) → (1372 − 48) ÷ 7 = 189.142…', () => assert.ok(Math.abs(columnWidth(1372, 7, 8) - 1324 / 7) < 1e-9));
+test('columnWidth(1000, 3, 8) → (1000 − 16) ÷ 3 = 328', () => assert.equal(columnWidth(1000, 3, 8), 328));
+test('columnWidth(500, 1, 8) → 500 (칸 1개면 간격 없음)', () => assert.equal(columnWidth(500, 1, 8), 500));
+test('columnWidth: 열 폭 × 7 + 간격 × 6 = 전체 폭 (한 화면에 7칸이 딱 들어감)', () => {
+  const w = columnWidth(1372, 7, 8);
+  assert.ok(Math.abs(w * 7 + 8 * 6 - 1372) < 1e-9);
+});
+test('columnWidth: 폭 0(아직 안 잼) → 0, 간격이 폭보다 큼 → 0 (음수 안 됨)', () => {
+  assert.equal(columnWidth(0, 7, 8), 0);
+  assert.equal(columnWidth(20, 7, 8), 0);
+});
+test('parsePx(" 8px") → 8, parsePx("") → 기본값', () => {
+  assert.equal(parsePx(' 8px'), 8);
+  assert.equal(parsePx('', 8), 8);
+  assert.equal(parsePx(undefined), 0);
+});
+test('nearestIndex: step 197(열 189 + 간격 8) — x 300 → 2, x 98 → 0, x 99 → 1', () => {
+  assert.equal(nearestIndex(300, 197), 2);
+  assert.equal(nearestIndex(98, 197), 0);
+  assert.equal(nearestIndex(99, 197), 1);
+});
+test('firstIndex: step 197 — x 196(간격 위에 멈춤) → 0, x 197 → 1, step 0(아직 안 잼) → 0', () => {
+  assert.equal(firstIndex(196, 197), 0);
+  assert.equal(firstIndex(197, 197), 1);
+  assert.equal(firstIndex(500, 0), 0);
 });
