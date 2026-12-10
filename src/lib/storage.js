@@ -3,12 +3,15 @@
 // 저장 형태 (JSON 문자열)
 //   "timetraker.records"  → [{ id, date, startMin, endMin, title, color, memo }, ...]
 //   "timetraker.dayMemos" → [{ date, text }, ...]
+//   "timetraker.plans"    → 계획 블록. 기록과 같은 모양 [{ id, date, startMin, endMin, title, color, memo }, ...]
+//                           (3차에 추가한 새 키 — 기존 기록 키와 완전히 따로 저장)
 import { sampleRecords, sampleDayMemos } from '../data/sample.js';
 import { normalizeColor } from './colors.js';
 
 export const RECORDS_KEY = 'timetraker.records';
 export const DAY_MEMOS_KEY = 'timetraker.dayMemos';
 export const VIEW_KEY = 'timetraker.view';
+export const PLANS_KEY = 'timetraker.plans';
 
 function defaultStorage() {
   return globalThis.localStorage;
@@ -29,19 +32,34 @@ function writeJSON(key, value, storage) {
   storage.setItem(key, JSON.stringify(value));
 }
 
+/** 블록 목록(기록·계획)을 읽습니다. 배열이 아니면 []. */
+function readBlocks(key, storage) {
+  const value = readJSON(key, [], storage);
+  if (!Array.isArray(value)) return [];
+  // 색이 hex 값으로 저장된 블록은 같은 번호의 색 이름으로 바꿔서 불러옴 (앱이 다시 저장하면서 고쳐진 값이 남음)
+  return value.map((block) => {
+    const color = normalizeColor(block.color);
+    return color === block.color ? block : { ...block, color };
+  });
+}
+
 // ---------- 기록 ----------
 export function loadRecords(storage = defaultStorage()) {
-  const value = readJSON(RECORDS_KEY, [], storage);
-  if (!Array.isArray(value)) return [];
-  // 색이 hex 값으로 저장된 기록은 같은 번호의 색 이름으로 바꿔서 불러옴 (앱이 다시 저장하면서 고쳐진 값이 남음)
-  return value.map((record) => {
-    const color = normalizeColor(record.color);
-    return color === record.color ? record : { ...record, color };
-  });
+  return readBlocks(RECORDS_KEY, storage);
 }
 
 export function saveRecords(records, storage = defaultStorage()) {
   writeJSON(RECORDS_KEY, records, storage);
+}
+
+// ---------- 계획 (일 화면 전용) ----------
+// 저장된 계획이 없으면 빈 목록으로 시작합니다. 기록 키(timetraker.records)는 읽지도 쓰지도 않습니다.
+export function loadPlans(storage = defaultStorage()) {
+  return readBlocks(PLANS_KEY, storage);
+}
+
+export function savePlans(plans, storage = defaultStorage()) {
+  writeJSON(PLANS_KEY, plans, storage);
 }
 
 // ---------- 하루 메모 ----------

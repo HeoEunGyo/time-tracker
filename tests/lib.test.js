@@ -10,6 +10,7 @@ import { normalizeColor } from '../src/lib/colors.js';
 import { addDays, daysBetween, formatRangeTitle, formatMonthDay, weekdayLabel } from '../src/lib/date.js';
 import {
   initStorage, loadRecords, saveRecords, loadDayMemos, getDayMemo, setDayMemo, RECORDS_KEY, loadView, saveView,
+  loadPlans, savePlans, PLANS_KEY,
 } from '../src/lib/storage.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
@@ -125,6 +126,37 @@ test('setDayMemo: 같은 날짜에 다시 쓰면 → 덮어쓰기(1개 유지), 
   memos = setDayMemo(memos, '2026-12-03', '수정');
   assert.deepEqual(memos, [{ date: '2026-12-03', text: '수정' }]);
   assert.deepEqual(setDayMemo(memos, '2026-12-03', '  '), []);
+});
+
+// ---------- 3차: 계획 저장 ----------
+test('loadPlans: 저장된 계획 없음 → [] (샘플 안 넣음)', () => assert.deepEqual(loadPlans(fakeStorage()), []));
+test('savePlans → loadPlans: 저장한 그대로 불러옴, 키는 "timetraker.plans"', () => {
+  const s = fakeStorage();
+  const data = [rec('p1', '2026-12-02', t(9), t(10))];
+  savePlans(data, s);
+  assert.equal(PLANS_KEY, 'timetraker.plans');
+  assert.deepEqual(loadPlans(s), data);
+});
+test('savePlans: 계획을 저장해도 → 기존 기록(timetraker.records) 글자 하나 안 바뀜', () => {
+  const s = fakeStorage();
+  saveRecords([rec('mine', '2026-12-02', t(9), t(10))], s);
+  const before = s.getItem(RECORDS_KEY);
+  savePlans([rec('p1', '2026-12-02', t(9), t(10))], s);
+  assert.equal(s.getItem(RECORDS_KEY), before);
+  assert.deepEqual(loadRecords(s).map((r) => r.id), ['mine']);
+});
+test('initStorage: 기록이 이미 있는 사용자 → 계획 기능이 생겨도 기록 그대로, 계획은 []', () => {
+  const s = fakeStorage();
+  saveRecords([rec('mine', '2026-12-02', t(9), t(10))], s);
+  assert.deepEqual(initStorage(s).records.map((r) => r.id), ['mine']);
+  assert.deepEqual(loadPlans(s), []);
+});
+test('loadPlans: 깨진 JSON → [], hex 색 → 색 이름으로', () => {
+  const s = fakeStorage();
+  s.setItem(PLANS_KEY, '{망가진');
+  assert.deepEqual(loadPlans(s), []);
+  s.setItem(PLANS_KEY, JSON.stringify([{ ...rec('p', '2026-12-02', 0, 60), color: '#E040FB' }]));
+  assert.equal(loadPlans(s)[0].color, 'time-03');
 });
 
 // ---------- 4단계: 시간 팝업 ----------

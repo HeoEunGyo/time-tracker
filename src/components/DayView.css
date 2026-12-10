@@ -1,5 +1,5 @@
 /*
-  2차 일 화면: 카드 없이 [시간 기록 470] │ [메모] — 영역 사이는 1px 세로선(Gray/Regular)
+  3차 일 화면: [시간 라벨 28] [계획] 8px [기록] │ [메모] — 영역 사이는 1px 세로선(Gray/Regular)
   세로선은 본문 위에서 아래까지 (영역들이 가장 긴 영역 높이에 맞춰 늘어남)
 */
 .day-view {
@@ -7,49 +7,76 @@
   align-items: stretch;
 }
 
-/* 시간 기록: 폭 470(+ 오른쪽 선 1), 여백 위 20 / 오른쪽 24 / 아래 24, 제목과 격자 사이 12 */
+/*
+  계획·기록 영역: 여백 위 20 / 오른쪽 24 / 아래 24, 오른쪽 선 1
+  최대 폭 = 라벨 28 + 칸 418 × 2 + 칸 사이 간격 + 여백 24 + 선 1.
+  창이 좁아지면 이 영역이 줄어들고(두 칸이 같이 좁아짐), 메모는 남는 폭을 씀
+*/
 .day-view-grid {
-  flex-shrink: 0;
+  --day-col-max: 418px; /* 계획·기록 칸 하나의 최대 폭 */
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 471px;
+  flex: 0 1 calc(28px + 2 * var(--day-col-max) + var(--col-gap) + 24px + 1px);
+  min-width: 0;
   padding: 20px 24px 24px 0;
   border-right: 1px solid var(--gray-regular);
 }
 
-/* 격자 폭 446 = 라벨 28 + 칸 418 */
-.day-view-grid .time-grid {
-  width: 446px;
+/* 시간 라벨 00~23 (두 칸 공용) */
+.day-view-labels {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  width: 28px;
 }
 
-/* 메모: 남는 폭 전부, 여백 위 20 / 왼쪽 24 / 아래 24 */
-.day-view-memo {
-  flex: 1;
+/* 계획 / 기록 칸: 폭은 항상 똑같이 나눔. 제목과 격자 사이 12 */
+.day-view-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
+}
+
+.day-view-col + .day-view-col {
+  margin-left: var(--col-gap);
+}
+
+/* 칸 제목 '계획' / '기록': 18 / 600, 격자 시작에서 8 안쪽 (시안 이미지 기준) */
+.day-view-col-title {
+  padding-left: 8px;
+}
+
+/* 라벨 쪽 빈 제목: 칸 제목과 같은 높이 + 간격 12 → 라벨과 격자 행이 줄 맞음 */
+.day-view-labels .day-view-col-title {
+  margin-bottom: 12px;
+}
+
+/* 메모: 남는 폭 전부(최소 240), 여백 위 20 / 왼쪽 24 / 아래 24 */
+.day-view-memo {
+  flex: 1 1 0;
+  min-width: 240px;
   padding: 20px 0 24px 24px;
 }
 
 /*
   좁은 화면 (is-stacked — 기준 폭은 lib/breakpoints.js, 피그마 'PC 메인 - 일_600이하(반응형)')
-  [시간 기록] 위 / [메모] 아래로 쌓고, 사이는 화면 끝에서 끝까지 가로선.
-  격자는 양옆 여백 40 안에서 폭을 꽉 채움 (기록 블록은 % 위치라 폭에 맞춰 따라감)
+  [계획·기록] 위 / [메모] 아래로 쌓고, 사이는 화면 끝에서 끝까지 가로선.
+  두 칸은 양옆 여백 40 안에서 폭을 반씩 나눠 꽉 채움 (블록은 % 위치라 폭에 맞춰 따라감)
 */
 .is-stacked .day-view {
   flex-direction: column;
 }
 
 .is-stacked .day-view-grid {
-  width: auto;
+  flex: none;
   padding: 20px 40px 32px;
   border-right: none;
   border-bottom: 1px solid var(--gray-regular);
 }
 
-.is-stacked .day-view-grid .time-grid {
-  width: 100%;
-}
-
 .is-stacked .day-view-memo {
+  flex: none;
+  min-width: 0;
   padding: 24px 40px 40px;
 }

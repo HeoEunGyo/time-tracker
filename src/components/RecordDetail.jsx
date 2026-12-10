@@ -9,7 +9,8 @@ import './RecordDetail.css';
 
 // timeEdit: 시간 팝업 관련 { draft, records, onOpen, onChange, onCommit, onCancel }. draft가 있으면 팝업이 열린 상태
 // dateLabel: 오른쪽 위에 보일 날짜 (예: '12.02 수')
-export default function RecordDetail({ record, onChange, onDelete, timeEdit, dateLabel }) {
+// kindLabel: '기록' 또는 '계획' — 제목('기록 상세')과 삭제 버튼 글자에 씀. 동작은 둘이 똑같음
+export default function RecordDetail({ record, onChange, onDelete, timeEdit, dateLabel, kindLabel = '기록' }) {
   const titleRef = useRef(null);
 
   // 방금 드래그로 만든(업무 이름이 빈) 기록이면 업무 칸에 바로 입력할 수 있게
@@ -25,7 +26,7 @@ export default function RecordDetail({ record, onChange, onDelete, timeEdit, dat
   return (
     <div className="record-detail">
       <div className="record-detail-header">
-        <h2 className="record-detail-title">기록 상세</h2>
+        <h2 className="record-detail-title">{kindLabel} 상세</h2>
         {dateLabel && <span className="record-detail-date">{dateLabel}</span>}
       </div>
 
@@ -82,7 +83,7 @@ export default function RecordDetail({ record, onChange, onDelete, timeEdit, dat
       </div>
 
       <button type="button" className="record-detail-delete" onClick={handleDelete}>
-        기록 삭제
+        {kindLabel} 삭제
       </button>
     </div>
   );

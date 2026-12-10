@@ -54,6 +54,9 @@
   --weight-semibold: 600;
   --weight-regular: 400;
 
+  /* 간격 */
+  --col-gap: 8px; /* 날짜 칸끼리, 일 화면 계획·기록 칸 사이 */
+
   /* 그림자 — 카드, 동그란 버튼 공통 */
   --shadow-card: 0 6px 24px rgba(18, 23, 51, 0.06);
 

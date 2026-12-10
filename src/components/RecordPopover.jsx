@@ -11,12 +11,14 @@ import './RecordPopover.css';
 const OFFSET = 16; // 블록과 팝오버 사이
 const MARGIN = 16; // 화면 가장자리 여유
 
-/** 그 날짜 열에서 이 기록 블록들을 모두 감싸는 사각형 */
+/**
+ * 그 날짜 열에서 이 블록들을 모두 감싸는 사각형.
+ * 일 화면은 같은 날짜 영역이 두 개(계획, 기록)라서, 그 날짜의 영역을 모두 찾아봅니다.
+ */
 function findBlockRect(recordId, dates) {
   for (const date of dates) {
-    const col = document.querySelector(`[data-col-date="${date}"]`);
-    const blocks = col?.querySelectorAll(`[data-record-id="${recordId}"]`);
-    if (!blocks?.length) continue;
+    const blocks = document.querySelectorAll(`[data-col-date="${date}"] [data-record-id="${recordId}"]`);
+    if (!blocks.length) continue;
     const rects = [...blocks].map((b) => b.getBoundingClientRect());
     return {
       left: Math.min(...rects.map((r) => r.left)),
@@ -28,7 +30,8 @@ function findBlockRect(recordId, dates) {
   return null;
 }
 
-export default function RecordPopover({ recordId, anchorDates, timeEditOpen, onClose, children }) {
+// label: 화면 읽기 프로그램용 이름 ('기록 상세' / '계획 상세')
+export default function RecordPopover({ recordId, anchorDates, timeEditOpen, onClose, label = '기록 상세', children }) {
   const popRef = useRef(null);
 
   // 그릴 때마다(시간이 바뀌어 블록 크기가 달라져도) 위치 다시 계산
@@ -82,7 +85,7 @@ export default function RecordPopover({ recordId, anchorDates, timeEditOpen, onC
   }, []);
 
   return createPortal(
-    <div className="record-popover" ref={popRef} role="dialog" aria-label="기록 상세">
+    <div className="record-popover" ref={popRef} role="dialog" aria-label={label}>
       {children}
     </div>,
     document.body

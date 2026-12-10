@@ -1,5 +1,7 @@
 // 앱: 일 화면 / 여러 날 화면(주, 2~6일)
-// 데이터(기록, 하루 메모)·보기·날짜·선택을 여기서 관리하고, 바뀔 때마다 localStorage에 저장합니다.
+// 데이터(기록, 계획, 하루 메모)·보기·날짜·선택을 여기서 관리하고, 바뀔 때마다 localStorage에 저장합니다.
+// 계획(kind 'plan')은 일 화면에만 보이고, 기록(kind 'record')과 똑같이 만들기·수정·삭제합니다.
+// 두 목록은 따로 저장되며, 블록을 고칠 때는 그 블록이 속한 목록만 바꿉니다.
 import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
 import DayView from './components/DayView.jsx';
@@ -10,7 +12,7 @@ import { NEW_RECORD_COLOR } from './components/TimeGrid.jsx';
 import { addDays, daysBetween, formatDayTitle, formatRangeTitle, formatMonthDay, weekdayLabel, todayStr } from './lib/date.js';
 import { getRecordsForDate, isOverlap, resizeRecord, MINUTES_PER_DAY } from './lib/time.js';
 import {
-  initStorage, saveRecords, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
+  initStorage, saveRecords, loadPlans, savePlans, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
 } from './lib/storage.js';
 import { BREAKPOINTS } from './lib/breakpoints.js';
 import useMaxWidth from './hooks/useMaxWidth.js';
@@ -19,14 +21,16 @@ import './App.css';
 export default function App() {
   const [initial] = useState(() => initStorage());
   const [records, setRecords] = useState(initial.records);
+  const [plans, setPlans] = useState(() => loadPlans());
   const [dayMemos, setDayMemos] = useState(initial.dayMemos);
   const [days, setDays] = useState(() => loadView()); // 1 = 일, 7 = 주, 2~6 = 일수
   const [date, setDate] = useState(todayStr); // 일 화면의 날짜 / 여러 날 화면의 첫 날짜
   const [selectedId, setSelectedId] = useState(null);
+  const [selectedKind, setSelectedKind] = useState('record'); // 선택한 블록이 계획('plan')인지 기록('record')인지
   const [popoverDate, setPopoverDate] = useState(null); // 클릭한 블록이 있는 날짜(열) — 팝오버를 그 블록 옆에 띄우기 위해
-  // 시간 팝업에서 수정 중인 임시 값 { id, startMin, endMin }. null이면 팝업 닫힘
+  // 시간 팝업에서 수정 중인 임시 값 { id, kind, startMin, endMin }. null이면 팝업 닫힘
   const [timeDraft, setTimeDraft] = useState(null);
-  // 블록 끝을 끌어 시간 고치는 중인 임시 값 { id, startMin, endMin }. 놓으면 저장, Esc면 버림
+  // 블록 끝을 끌어 시간 고치는 중인 임시 값 { id, kind, startMin, endMin }. 놓으면 저장, Esc면 버림
   const [resizeDraft, setResizeDraft] = useState(null);
   const resizeDraftRef = useRef(null);
   const multiRef = useRef(null);
@@ -37,43 +41,58 @@ export default function App() {
 
   // 바뀌면 바로 저장 → 새로고침해도 그대로 남음 (임시 값은 확정 전이라 저장하지 않음)
   useEffect(() => saveRecords(records), [records]);
+  useEffect(() => savePlans(plans), [plans]);
   useEffect(() => saveDayMemos(dayMemos), [dayMemos]);
 
   // 화면에 보일 기록: 시간 수정 중이면 임시 값을 덮어씌워 미리보기
   // (블록 끝을 끄는 중이어도 마찬가지)
   const drafts = [timeDraft, resizeDraft].filter(Boolean);
-  const shownRecords = drafts.length
-    ? records.map((record) => drafts.reduce((r, d) => (d.id === r.id ? { ...r, ...d } : r), record))
-    : records;
+  // 임시 값은 같은 종류 목록에만 덮어씌움
+  const withDrafts = (list, kind) => {
+    const mine = drafts.filter((d) => d.kind === kind);
+    if (!mine.length) return list;
+    return list.map((item) =>
+      mine.reduce((r, d) => (d.id === r.id ? { ...r, startMin: d.startMin, endMin: d.endMin } : r), item)
+    );
+  };
+  const shownRecords = withDrafts(records, 'record');
+  const shownPlans = withDrafts(plans, 'plan');
 
-  // 선택된 기록은 날짜로 자르기 전 "원래 기록"을 넘김 (자정 넘는 기록도 시간이 온전히 보이도록)
-  const selectedRecord = shownRecords.find((record) => record.id === selectedId) ?? null;
+  // 종류('plan' / 'record')별 목록과 바꾸는 함수
+  const listOf = (kind) => (kind === 'plan' ? plans : records);
+  const setListOf = (kind) => (kind === 'plan' ? setPlans : setRecords);
 
-  function select(id, colDate = null) {
-    setTimeDraft(null); // 다른 기록을 고르면 수정 중이던 시간은 버림
+  // 선택된 블록은 날짜로 자르기 전 "원래 블록"을 넘김 (자정 넘는 블록도 시간이 온전히 보이도록)
+  const selectedRecord =
+    (selectedKind === 'plan' ? shownPlans : shownRecords).find((item) => item.id === selectedId) ?? null;
+
+  function select(id, colDate = null, kind = 'record') {
+    setTimeDraft(null); // 다른 블록을 고르면 수정 중이던 시간은 버림
     setSelectedId(id);
+    setSelectedKind(kind);
     setPopoverDate(colDate);
   }
 
-  function updateRecord(id, changes) {
-    setRecords((prev) => prev.map((record) => (record.id === id ? { ...record, ...changes } : record)));
+  // 그 종류의 목록만 바꿈 (계획을 고쳐도 기록 목록은 그대로)
+  function updateBlock(kind, id, changes) {
+    setListOf(kind)((prev) => prev.map((item) => (item.id === id ? { ...item, ...changes } : item)));
   }
 
-  function deleteRecord(id) {
-    setRecords((prev) => prev.filter((record) => record.id !== id));
+  function deleteBlock(kind, id) {
+    setListOf(kind)((prev) => prev.filter((item) => item.id !== id));
     select(null);
   }
 
-  // 드래그로 새 기록 만들기 → 만든 기록을 바로 선택 (업무 칸에 입력할 수 있게)
-  function createRecord(recordDate, startMin, endMin) {
-    const record = { id: createId(), date: recordDate, startMin, endMin, title: '', color: NEW_RECORD_COLOR, memo: '' };
-    if (isOverlap(record, records)) return;
-    setRecords((prev) => [...prev, record]);
-    select(record.id, recordDate);
+  // 드래그로 새 블록 만들기 → 만든 블록을 바로 선택 (업무 칸에 입력할 수 있게). 겹침은 같은 종류끼리만 검사
+  function createBlock(kind, recordDate, startMin, endMin) {
+    const item = { id: createId(), date: recordDate, startMin, endMin, title: '', color: NEW_RECORD_COLOR, memo: '' };
+    if (isOverlap(item, listOf(kind))) return;
+    setListOf(kind)((prev) => [...prev, item]);
+    select(item.id, recordDate, kind);
   }
 
   function commitTimeDraft() {
-    if (timeDraft) updateRecord(timeDraft.id, { startMin: timeDraft.startMin, endMin: timeDraft.endMin });
+    if (timeDraft) updateBlock(timeDraft.kind, timeDraft.id, { startMin: timeDraft.startMin, endMin: timeDraft.endMin });
     setTimeDraft(null);
   }
 
@@ -83,21 +102,24 @@ export default function App() {
     select(null);
   }
 
-  // 블록 시작/끝 핸들 끌기. gridDate = 끌고 있는 격자(날짜 열)의 날짜, minute = 그 격자에서 마우스 위치(분)
+  // 블록 시작/끝 핸들 끌기. kind = 'plan' / 'record', gridDate = 끌고 있는 격자(날짜 열)의 날짜,
+  // minute = 그 격자에서 마우스 위치(분)
   const resize = {
-    move(id, gridDate, edge, minute) {
-      const record = records.find((r) => r.id === id); // 끌기 전 원래 기록 기준으로 계산
+    move(kind, id, gridDate, edge, minute) {
+      const list = listOf(kind);
+      const record = list.find((r) => r.id === id); // 끌기 전 원래 블록 기준으로 계산
       if (!record) return null;
-      // 격자 날짜 기준 분 → 기록 날짜 기준 분 (자정 넘는 기록을 다음 날 칸에서 끌 때 +1440)
+      // 격자 날짜 기준 분 → 블록 날짜 기준 분 (자정 넘는 블록을 다음 날 칸에서 끌 때 +1440)
       const target = minute + daysBetween(record.date, gridDate) * MINUTES_PER_DAY;
-      const draft = { id, ...resizeRecord(record, edge, target, records) };
+      const draft = { id, kind, ...resizeRecord(record, edge, target, list) };
       resizeDraftRef.current = draft;
       setResizeDraft(draft);
       return draft;
     },
     end(commit) {
       const draft = resizeDraftRef.current;
-      if (commit && draft) updateRecord(draft.id, { startMin: draft.startMin, endMin: draft.endMin }); // → localStorage 저장
+      // → localStorage 저장 (끌던 블록의 종류 목록만)
+      if (commit && draft) updateBlock(draft.kind, draft.id, { startMin: draft.startMin, endMin: draft.endMin });
       resizeDraftRef.current = null;
       setResizeDraft(null);
     },
@@ -105,10 +127,10 @@ export default function App() {
 
   const timeEdit = {
     draft: timeDraft,
-    records,
+    records: listOf(selectedKind), // 겹침 검사는 같은 종류끼리
     onOpen: () =>
       selectedRecord &&
-      setTimeDraft({ id: selectedRecord.id, startMin: selectedRecord.startMin, endMin: selectedRecord.endMin }),
+      setTimeDraft({ id: selectedRecord.id, kind: selectedKind, startMin: selectedRecord.startMin, endMin: selectedRecord.endMin }),
     onChange: ({ startMin, endMin }) => setTimeDraft((prev) => ({ ...prev, startMin, endMin })),
     onCommit: commitTimeDraft,
     onCancel: () => setTimeDraft(null),
@@ -148,11 +170,13 @@ export default function App() {
         {isDay ? (
           <DayView
             date={date}
+            plans={getRecordsForDate(shownPlans, date)}
             records={getRecordsForDate(shownRecords, date)}
             selectedId={selectedId}
-            onSelect={(id) => select(id, date)}
-            onCreate={(startMin, endMin) => createRecord(date, startMin, endMin)}
-            onResizeMove={(id, edge, minute) => resize.move(id, date, edge, minute)}
+            selectedKind={selectedKind}
+            onSelect={(kind, id) => select(id, date, kind)}
+            onCreate={(kind, startMin, endMin) => createBlock(kind, date, startMin, endMin)}
+            onResizeMove={(kind, id, edge, minute) => resize.move(kind, id, date, edge, minute)}
             onResizeEnd={resize.end}
             dayMemo={getDayMemo(dayMemos, date)}
             onDayMemoChange={(text) => setDayMemos((prev) => setDayMemo(prev, date, text))}
@@ -168,8 +192,8 @@ export default function App() {
             selectedId={selectedId}
             onDateChange={setDate}
             onSelect={(id, colDate) => select(id, colDate)}
-            onCreate={createRecord}
-            onResizeMove={resize.move}
+            onCreate={(d, s, e) => createBlock('record', d, s, e)}
+            onResizeMove={(id, d, edge, minute) => resize.move('record', id, d, edge, minute)}
             onResizeEnd={resize.end}
             onDayMemoChange={(d, text) => setDayMemos((prev) => setDayMemo(prev, d, text))}
             onHorizontalScroll={() => selectedId && closePopover({ commitTime: true })}
@@ -182,14 +206,16 @@ export default function App() {
         <RecordPopover
           recordId={selectedRecord.id}
           anchorDates={[popoverDate, selectedRecord.date].filter(Boolean)}
+          label={`${selectedKind === 'plan' ? '계획' : '기록'} 상세`}
           timeEditOpen={!!timeDraft}
           onClose={closePopover}
         >
           <RecordDetail
             record={selectedRecord}
+            kindLabel={selectedKind === 'plan' ? '계획' : '기록'}
             dateLabel={`${formatMonthDay(selectedRecord.date)} ${weekdayLabel(selectedRecord.date)}`}
-            onChange={(changes) => updateRecord(selectedRecord.id, changes)}
-            onDelete={() => deleteRecord(selectedRecord.id)}
+            onChange={(changes) => updateBlock(selectedKind, selectedRecord.id, changes)}
+            onDelete={() => deleteBlock(selectedKind, selectedRecord.id)}
             timeEdit={timeEdit}
           />
         </RecordPopover>
