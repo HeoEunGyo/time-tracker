@@ -1,0 +1,145 @@
+/*
+  카테고리 편집 팝업(피그마 105:10164) + 색상 팝업(112:4245) + 삭제 확인 창
+  세 창 모두 기록 상세 팝오버와 같은 카드: 흰 배경 + Gray/Regular 테두리, 모서리 20, 여백 20, 그림자 0 12 40 14%
+*/
+.floating-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1100; /* 기록 상세 팝오버(1000)보다 위 */
+  padding: 20px;
+  background: var(--bg-white);
+  border: 1px solid var(--gray-regular);
+  border-radius: 20px;
+  box-shadow: var(--shadow-popup);
+}
+
+/* ---------- 카테고리 편집 ---------- */
+/* 폭 320, 제목·목록·완료 버튼 사이 16 */
+.category-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 320px;
+}
+
+/* 제목: 16 / 600 / Text Main */
+.category-editor-title {
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  color: var(--text-main);
+}
+
+/* 아래 오른쪽 [완료] 버튼 (목록과 간격 16은 .category-editor의 gap) */
+.category-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.category-editor-list {
+  list-style: none;
+}
+
+/* 행: 흰 배경, 아래 Gray/Light 선 1, 여백 10·14, 점과 이름 사이 12 */
+.category-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--gray-light);
+  background: var(--bg-white);
+}
+
+/* 색 점 16 */
+.category-editor-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--dot-color);
+}
+
+/* 이름: 14 / 400 / Text Main. 글자처럼 보이는 입력칸 (누르면 바로 수정) */
+.category-editor-name {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  outline: none;
+  font-size: 14px;
+  line-height: var(--lh-body);
+  color: var(--text-main);
+  text-overflow: ellipsis;
+}
+
+/* '내용 입력' 안내 글: Text Disabled */
+.category-editor-name::placeholder {
+  color: var(--text-disabled);
+}
+
+/* 휴지통 20 */
+.category-editor-trash {
+  display: flex;
+  flex: none;
+}
+
+/* ---------- 색상 팝업 ---------- */
+/* 제목과 팔레트 사이 8 */
+.color-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* '색상': 12 / 600 / Text Sub */
+.color-popup-title {
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  color: var(--text-sub);
+}
+
+/* ---------- 삭제 확인 창 (피그마 시안 없음 → 다른 팝업과 같은 글자·버튼 규칙) ---------- */
+.confirm-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 280px;
+}
+
+/* 안내 글: 14 / 400 / Text Main */
+.confirm-popup-message {
+  font-size: 14px;
+  line-height: var(--lh-body);
+  color: var(--text-main);
+  word-break: keep-all;
+}
+
+.confirm-popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 버튼: 여백 8·16, 모서리 8, 14 / 600. 기본은 BG/Light + Text Sub, 확인 버튼은 Primary/02 + 흰 글씨 */
+.popup-button {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--bg-light);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-body);
+  color: var(--text-sub);
+}
+
+.popup-button.is-primary {
+  background: var(--primary-02);
+  color: var(--text-white);
+}
+
+.popup-button:disabled {
+  background: var(--bg-regular);
+  color: var(--text-disabled);
+  cursor: default;
+}

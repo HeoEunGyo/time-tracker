@@ -66,12 +66,14 @@ export function savePlans(plans, storage = defaultStorage()) {
 }
 
 // ---------- 카테고리 ----------
-// 저장된 게 없으면 빈 목록. id·이름이 없는 깨진 항목은 빼고, 색은 이름(time-xx)으로 맞춤
+// 저장된 게 없으면 빈 목록. id·이름이 없는 깨진 항목과 같은 id의 두 번째 항목부터는 빼고, 색은 이름(time-xx)으로 맞춤
 export function loadCategories(storage = defaultStorage()) {
   const value = readJSON(CATEGORIES_KEY, [], storage);
   if (!Array.isArray(value)) return [];
+  const seen = new Set();
   return value
     .filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string')
+    .filter((c) => !seen.has(c.id) && seen.add(c.id))
     .map((c) => ({ id: c.id, name: c.name, color: normalizeColor(c.color) }));
 }
 
@@ -112,9 +114,10 @@ export function saveView(days, storage = defaultStorage()) {
 }
 
 // ---------- 새 기록 id ----------
-/** 겹치지 않는 id를 만듭니다. 예) "r-lq3k9x-4f2a" */
-export function createId() {
-  return `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+/** 겹치지 않는 id를 만듭니다. 예) "r-lq3k9x-4f2a", 카테고리는 "c-lq3k9x-4f2a" */
+// prefix: 기록·계획은 'r'(기본), 카테고리는 'c'
+export function createId(prefix = 'r') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 // ---------- 처음 실행 ----------

@@ -16,7 +16,7 @@
   background: var(--bg-white);
   border: 1px solid var(--gray-regular);
   border-radius: 16px;
-  box-shadow: 0 12px 40px rgba(18, 23, 51, 0.14);
+  box-shadow: var(--shadow-popup);
 }
 
 .view-menu-item {

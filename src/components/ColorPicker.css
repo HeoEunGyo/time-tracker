@@ -1,24 +1,21 @@
-/* 26px 원 8개 × 2줄, 가로·세로 간격 12px → 한 줄 너비 292px */
+/* 피그마 112:4245 '색상 팔레트': 22px 원 8개 × 2줄, 가로·세로 간격 10 → 한 줄 너비 246 */
 .color-picker {
   display: grid;
-  grid-template-columns: repeat(8, 26px);
-  gap: 12px;
+  grid-template-columns: repeat(8, 22px);
+  gap: 10px;
 }
 
 .color-swatch {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: var(--swatch);
+  cursor: pointer;
 }
 
-/* 선택: 안쪽 흰 링 3px + 바깥 2px 같은 색(45%) */
+/* 지금 색: 안쪽 흰 링 3px + 바깥 2px 같은 색(45%) → 연한 링 */
 .color-swatch.is-selected {
   box-shadow:
     inset 0 0 0 3px var(--bg-white),
     0 0 0 2px color-mix(in srgb, var(--swatch) 45%, transparent);
-}
-
-.color-swatch {
-  cursor: pointer;
 }

@@ -1,4 +1,4 @@
-// 색상 16개 (8개씩 2줄). 선택된 색은 흰 링 + 같은 색 바깥 테두리.
+// 색상 16개 (8개씩 2줄). 선택된 색은 흰 링 + 같은 색 바깥 연한 링. 카테고리 색상 팝업에서 사용
 import { COLOR_NAMES } from '../lib/colors.js';
 import './ColorPicker.css';
 

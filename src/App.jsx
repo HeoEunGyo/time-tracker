@@ -10,6 +10,7 @@ import DayView from './components/DayView.jsx';
 import MultiDayView from './components/MultiDayView.jsx';
 import RecordPopover from './components/RecordPopover.jsx';
 import RecordDetail from './components/RecordDetail.jsx';
+import CategoryEditor from './components/CategoryEditor.jsx';
 import { NEW_RECORD_COLOR } from './components/TimeGrid.jsx';
 import { addDays, daysBetween, formatDayTitle, formatRangeTitle, formatMonthDay, weekdayLabel, todayStr } from './lib/date.js';
 import { getRecordsForDate, isOverlap, resizeRecord, MINUTES_PER_DAY } from './lib/time.js';
@@ -17,7 +18,10 @@ import {
   initStorage, saveRecords, loadPlans, savePlans, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
   loadCategories, saveCategories,
 } from './lib/storage.js';
-import { colorizeBlocks } from './lib/categories.js';
+import {
+  colorizeBlocks, addCategory, renameCategory, recolorCategory, removeCategory, countBlocksInCategory,
+  clearCategoryFromBlocks,
+} from './lib/categories.js';
 import { BREAKPOINTS } from './lib/breakpoints.js';
 import useMaxWidth from './hooks/useMaxWidth.js';
 import './App.css';
@@ -37,6 +41,7 @@ export default function App() {
   const [timeDraft, setTimeDraft] = useState(null);
   // 블록 끝을 끌어 시간 고치는 중인 임시 값 { id, kind, startMin, endMin }. 놓으면 저장, Esc면 버림
   const [resizeDraft, setResizeDraft] = useState(null);
+  const [categoryEditOpen, setCategoryEditOpen] = useState(false); // '카테고리 편집' 팝업
   const resizeDraftRef = useRef(null);
   const multiRef = useRef(null);
   const isDay = days === 1;
@@ -78,6 +83,7 @@ export default function App() {
 
   function select(id, colDate = null, kind = 'record') {
     setTimeDraft(null); // 다른 블록을 고르면 수정 중이던 시간은 버림
+    setCategoryEditOpen(false); // 카테고리 편집 팝업은 기록 상세와 함께 닫힘
     setSelectedId(id);
     setSelectedKind(kind);
     setPopoverDate(colDate);
@@ -133,6 +139,20 @@ export default function App() {
       resizeDraftRef.current = null;
       setResizeDraft(null);
     },
+  };
+
+  // ---------- 카테고리 편집 (할 때마다 바로 저장) ----------
+  const categoryEdit = {
+    onAdd: (name, color) => setCategories((prev) => addCategory(prev, { id: createId('c'), name, color })),
+    onRename: (id, name) => setCategories((prev) => renameCategory(prev, id, name)),
+    onRecolor: (id, color) => setCategories((prev) => recolorCategory(prev, id, color)),
+    // 삭제: 카테고리만 지우고, 그 카테고리를 쓰던 기록은 categoryId만 빼서 미분류로 (기록은 그대로)
+    // 계획은 건드리지 않음: 지워진 카테고리를 가리키는 계획은 화면에서 원래 색(미분류)으로 보임
+    onDelete: (id) => {
+      setCategories((prev) => removeCategory(prev, id));
+      setRecords((prev) => clearCategoryFromBlocks(prev, id));
+    },
+    countRecords: (id) => countBlocksInCategory(records, id),
   };
 
   const timeEdit = {
@@ -226,11 +246,16 @@ export default function App() {
             dateLabel={`${formatMonthDay(selectedRecord.date)} ${weekdayLabel(selectedRecord.date)}`}
             onChange={(changes) => updateBlock(selectedKind, selectedRecord.id, changes)}
             categories={categories}
-            onEditCategories={() => {}} // 카테고리 편집 팝업은 2단계에서 연결
+            onEditCategories={() => setCategoryEditOpen(true)}
             onDelete={() => deleteBlock(selectedKind, selectedRecord.id)}
             timeEdit={timeEdit}
           />
         </RecordPopover>
+      )}
+
+      {/* 카테고리 편집 팝업: 기록 상세 팝오버 옆에 뜸 */}
+      {selectedRecord && categoryEditOpen && (
+        <CategoryEditor categories={categories} {...categoryEdit} onClose={() => setCategoryEditOpen(false)} />
       )}
     </div>
   );

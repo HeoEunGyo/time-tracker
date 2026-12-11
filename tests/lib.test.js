@@ -14,7 +14,11 @@ import {
   initStorage, loadRecords, saveRecords, loadDayMemos, getDayMemo, setDayMemo, RECORDS_KEY, loadView, saveView,
   loadPlans, savePlans, PLANS_KEY, loadCategories, saveCategories, CATEGORIES_KEY,
 } from '../src/lib/storage.js';
-import { findCategory, blockColor, toggleCategoryId, colorizeBlocks } from '../src/lib/categories.js';
+import {
+  findCategory, blockColor, toggleCategoryId, colorizeBlocks, nextCategoryColor, addCategory, renameCategory,
+  recolorCategory, removeCategory, countBlocksInCategory, clearCategoryFromBlocks,
+} from '../src/lib/categories.js';
+import { COLOR_NAMES } from '../src/lib/colors.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
 function fakeStorage() {
@@ -484,4 +488,50 @@ test('계획에 categoryId를 붙여 저장 → 불러오기: categoryId·color 
   const plan = { ...rec('p1', '2026-12-02', 60, 120), categoryId: 'c1' };
   savePlans([plan], s);
   assert.deepEqual(loadPlans(s), [plan]);
+});
+
+// ---------- 4차 2단계: 카테고리 편집 ----------
+test('nextCategoryColor: 카테고리 없음 → time-01', () => assert.equal(nextCategoryColor([], COLOR_NAMES), 'time-01'));
+test('nextCategoryColor: time-01, time-03 사용 중 → 안 쓴 첫 색 time-02', () =>
+  assert.equal(nextCategoryColor([{ color: 'time-01' }, { color: 'time-03' }], COLOR_NAMES), 'time-02'));
+test('nextCategoryColor: 16색 모두 사용 → time-01부터 다시', () =>
+  assert.equal(nextCategoryColor(COLOR_NAMES.map((color) => ({ color })), COLOR_NAMES), 'time-01'));
+test('addCategory: "  운동 " 추가 → 이름 "운동"으로 맨 뒤에', () => {
+  const result = addCategory(CATS, { id: 'c9', name: '  운동 ', color: 'time-05' });
+  assert.deepEqual(result.at(-1), { id: 'c9', name: '운동', color: 'time-05' });
+  assert.equal(result.length, CATS.length + 1);
+});
+test('addCategory: 빈 이름 "   " → 목록 그대로 (추가 안 함)', () =>
+  assert.equal(addCategory(CATS, { id: 'c9', name: '   ', color: 'time-05' }), CATS));
+test('addCategory: 이미 있는 id c1 → 목록 그대로 (중복 방지)', () =>
+  assert.equal(addCategory(CATS, { id: 'c1', name: '새것', color: 'time-05' }), CATS));
+test('renameCategory: c1 → "깊은 집중"', () =>
+  assert.equal(findCategory(renameCategory(CATS, 'c1', '깊은 집중'), 'c1').name, '깊은 집중'));
+test('renameCategory: 빈 이름 → 원래 이름 그대로', () => assert.equal(renameCategory(CATS, 'c1', '  '), CATS));
+test('recolorCategory: c1 → time-12', () =>
+  assert.equal(findCategory(recolorCategory(CATS, 'c1', 'time-12'), 'c1').color, 'time-12'));
+test('removeCategory: c1 삭제 → c1 없음, 원래 목록은 그대로', () => {
+  assert.equal(findCategory(removeCategory(CATS, 'c1'), 'c1'), null);
+  assert.ok(findCategory(CATS, 'c1'));
+});
+test('countBlocksInCategory: c1 기록 2개 + 미분류 1개 → 2', () => {
+  const list = [{ categoryId: 'c1' }, { categoryId: 'c1' }, {}];
+  assert.equal(countBlocksInCategory(list, 'c1'), 2);
+});
+test('countBlocksInCategory: 아무도 안 쓰는 카테고리 → 0', () => assert.equal(countBlocksInCategory([{}], 'c1'), 0));
+test('clearCategoryFromBlocks: c1 기록 → categoryId 키만 빠지고 업무·색·시간은 그대로, 다른 기록은 같은 객체', () => {
+  const a = { ...rec('r1', '2026-12-02', 60, 120), categoryId: 'c1' };
+  const b = { ...rec('r2', '2026-12-02', 120, 180), categoryId: 'c2' };
+  const [ra, rb] = clearCategoryFromBlocks([a, b], 'c1');
+  assert.deepEqual(ra, rec('r1', '2026-12-02', 60, 120));
+  assert.equal('categoryId' in ra, false);
+  assert.equal(rb, b);
+});
+
+test('nextCategoryColor: 16색 다 쓰고 17개째 → time-02 (time-01부터 차례로 다시)', () =>
+  assert.equal(nextCategoryColor([...COLOR_NAMES, 'time-01'].map((color) => ({ color })), COLOR_NAMES), 'time-02'));
+test('loadCategories: 같은 id가 두 번 저장돼 있으면 → 첫 번째만', () => {
+  const s = fakeStorage();
+  s.setItem(CATEGORIES_KEY, JSON.stringify([CATS[0], { ...CATS[0], name: '중복' }]));
+  assert.deepEqual(loadCategories(s), [CATS[0]]);
 });

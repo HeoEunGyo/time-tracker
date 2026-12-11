@@ -6,6 +6,7 @@
 // 페이지 위에 직접 띄우기 위해 document.body에 그립니다(portal) → 세로 스크롤해도 블록을 따라감.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { hasOpenLayer } from '../hooks/useLayer.js';
 import './RecordPopover.css';
 
 const OFFSET = 16; // 블록과 팝오버 사이
@@ -66,6 +67,8 @@ export default function RecordPopover({ recordId, anchorDates, timeEditOpen, onC
 
   useEffect(() => {
     function handlePointerDown(e) {
+      // 카테고리 편집 같은 위 층 창이 떠 있으면 그 창이 바깥 클릭을 처리 (이 팝오버는 그대로)
+      if (hasOpenLayer()) return;
       const target = e.target;
       if (popRef.current?.contains(target)) return; // 팝오버 안
       if (target.closest('[data-record-id]')) return; // 다른 기록 블록 → 그 기록 선택으로 바뀜
@@ -74,7 +77,8 @@ export default function RecordPopover({ recordId, anchorDates, timeEditOpen, onC
     }
     function handleKeyDown(e) {
       // 시간 팝업이 열려 있으면 Esc는 시간 팝업만 취소
-      if (e.key === 'Escape' && !latest.current.timeEditOpen) latest.current.onClose({ commitTime: false });
+      // 위 층 창이 떠 있으면 Esc는 그 창만 닫음
+      if (e.key === 'Escape' && !latest.current.timeEditOpen && !hasOpenLayer()) latest.current.onClose({ commitTime: false });
     }
     document.addEventListener('pointerdown', handlePointerDown, true);
     document.addEventListener('keydown', handleKeyDown);

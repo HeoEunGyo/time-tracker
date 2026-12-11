@@ -26,7 +26,8 @@ export default function CategoryChips({ categories, value, onChange, onEdit }) {
           </button>
         );
       })}
-      <button type="button" className="category-chip" onClick={onEdit}>
+      {/* data-layer-opener: 편집 팝업이 열린 채 다시 눌러도 닫혔다 열리며 깜빡이지 않게 */}
+      <button type="button" className="category-chip" onClick={onEdit} data-layer-opener>
         + 편집
       </button>
     </div>
