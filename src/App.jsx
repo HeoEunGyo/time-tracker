@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
 import StatsView from './components/StatsView.jsx';
+import DateRangePicker from './components/DateRangePicker.jsx';
 import DayView from './components/DayView.jsx';
 import MultiDayView from './components/MultiDayView.jsx';
 import RecordPopover from './components/RecordPopover.jsx';
@@ -40,6 +41,7 @@ export default function App() {
   const [days, setDays] = useState(() => loadView()); // 기록 화면 보기: 1 = 일, 7 = 주, 2~6 = 일수
   const [mode, setMode] = useState('record'); // 'record'(기록) / 'stats'(통계). 저장하지 않음
   const [period, setPeriod] = useState(() => dayPeriod(todayStr())); // 통계 기간 { type, start, end }. 저장하지 않음
+  const [rangePickerOpen, setRangePickerOpen] = useState(false); // 기간 '직접 선택' 달력
   const [date, setDate] = useState(todayStr); // 일 화면의 날짜 / 여러 날 화면의 첫 날짜
   const [selectedId, setSelectedId] = useState(null);
   const [selectedKind, setSelectedKind] = useState('record'); // 선택한 블록이 계획('plan')인지 기록('record')인지
@@ -197,6 +199,7 @@ export default function App() {
       if (view.days !== days) changeDays(view.days);
       setDate(view.date);
     }
+    setRangePickerOpen(false);
     setMode(next);
   }
 
@@ -217,8 +220,14 @@ export default function App() {
   const statsViewItems = [
     { key: 'day', label: STATS_VIEW_LABELS.day, selected: period.type === 'day', onSelect: () => changeType('day') },
     { key: 'week', label: STATS_VIEW_LABELS.week, selected: period.type === 'week', onSelect: () => changeType('week') },
-    // 직접 선택: 기간 달력 (5단계에서 연결)
-    { key: 'range', label: STATS_VIEW_LABELS.range, selected: period.type === 'range', arrow: true, onSelect: () => {} },
+    // 직접 선택: 기간 달력을 엶
+    {
+      key: 'range',
+      label: STATS_VIEW_LABELS.range,
+      selected: period.type === 'range',
+      arrow: true,
+      onSelect: () => setRangePickerOpen(true),
+    },
   ];
 
   const headerProps = isStats
@@ -288,6 +297,20 @@ export default function App() {
             />
           )}
         </main>
+      )}
+
+      {/* 기간 '직접 선택' 달력: 보기 선택 버튼 아래에 뜸. [완료]면 그 기간으로, 닫으면 그대로 */}
+      {isStats && rangePickerOpen && (
+        <DateRangePicker
+          period={period}
+          today={todayStr()}
+          anchor={document.querySelector('.view-menu')}
+          onSelect={(next) => {
+            setPeriod(next);
+            setRangePickerOpen(false);
+          }}
+          onClose={() => setRangePickerOpen(false)}
+        />
       )}
 
       {/* 기록 상세 팝오버: 일 / 주 / 일수 화면 공통. 클릭한 블록 옆에 뜸 */}

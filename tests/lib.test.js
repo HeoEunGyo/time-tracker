@@ -23,6 +23,7 @@ import {
   mondayOf, dayPeriod, weekPeriod, rangePeriod, periodLength, shiftPeriod, formatPeriodTitle, periodFromRecordView,
   recordViewFromPeriod, changePeriodType, periodIncludes, recordViewLabel,
 } from '../src/lib/period.js';
+import { monthList, monthWeeks, daysInMonth, addMonths, nextSelection, dayMark } from '../src/lib/calendar.js';
 import { minutesInPeriod, computeStats, formatHoursMinutes, donutAngles } from '../src/lib/stats.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
@@ -657,3 +658,48 @@ test('donutAngles: 75% + 25% → [0~270], [270~360] (12시부터 시계 방향)'
     { startAngle: 270, endAngle: 360 },
   ]));
 
+// ---------- 4차 5단계: 기간 직접 선택 달력 ----------
+test('monthList: 오늘 2026-12-11 → 2024-12 ~ 2027-12 (37개월)', () => {
+  const list = monthList('2026-12-11');
+  assert.equal(list.length, 37);
+  assert.deepEqual(list[0], { year: 2024, month: 12 });
+  assert.deepEqual(list.at(-1), { year: 2027, month: 12 });
+});
+test('addMonths: 2026-12 + 1 → 2027-01, 2026-01 - 1 → 2025-12', () => {
+  assert.deepEqual(addMonths({ year: 2026, month: 12 }, 1), { year: 2027, month: 1 });
+  assert.deepEqual(addMonths({ year: 2026, month: 1 }, -1), { year: 2025, month: 12 });
+});
+test('daysInMonth: 2026-02 → 28, 2028-02 → 29, 2026-12 → 31', () =>
+  assert.deepEqual([daysInMonth(2026, 2), daysInMonth(2028, 2), daysInMonth(2026, 12)], [28, 29, 31]));
+test('monthWeeks: 2026-12 (1일 화요일) → 첫 주 [빈칸, 1일 … 6일], 5주', () => {
+  const weeks = monthWeeks(2026, 12);
+  assert.equal(weeks.length, 5);
+  assert.deepEqual(weeks[0], [null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  assert.deepEqual(weeks[4], ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null, null]);
+});
+test('monthWeeks: 2026-11 (1일 일요일) → 첫 주는 빈칸 6개 + 1일', () =>
+  assert.deepEqual(monthWeeks(2026, 11)[0], [null, null, null, null, null, null, '2026-11-01']));
+test('nextSelection: 빈 상태에서 12/5 → 시작일 12/5', () =>
+  assert.deepEqual(nextSelection({ start: null, end: null }, '2026-12-05'), { start: '2026-12-05', end: null }));
+test('nextSelection: 시작 12/5에서 12/10 → 12/5 ~ 12/10', () =>
+  assert.deepEqual(nextSelection({ start: '2026-12-05', end: null }, '2026-12-10'), { start: '2026-12-05', end: '2026-12-10' }));
+test('nextSelection: 시작 12/5에서 앞 날짜 12/1 → 순서 바꿔 12/1 ~ 12/5', () =>
+  assert.deepEqual(nextSelection({ start: '2026-12-05', end: null }, '2026-12-01'), { start: '2026-12-01', end: '2026-12-05' }));
+test('nextSelection: 두 날짜 선택된 상태에서 12/20 → 초기화, 시작 12/20', () =>
+  assert.deepEqual(nextSelection({ start: '2026-12-01', end: '2026-12-05' }, '2026-12-20'), { start: '2026-12-20', end: null }));
+test('nextSelection: 시작일을 다시 누르면 그대로 (하루 선택)', () =>
+  assert.deepEqual(nextSelection({ start: '2026-12-05', end: null }, '2026-12-05'), { start: '2026-12-05', end: null }));
+const SEL = { start: '2026-11-25', end: '2026-12-05' };
+test('dayMark: 시작일 11/25 → 진한 원, 오른쪽 반만 띠', () =>
+  assert.deepEqual(dayMark(SEL, '2026-11-25'), { mark: 'edge', bandLeft: false, bandRight: true }));
+test('dayMark: 사이 11/30 → 띠 전체 (달이 바뀌어도 이어짐)', () =>
+  assert.deepEqual(dayMark(SEL, '2026-11-30'), { mark: 'inside', bandLeft: true, bandRight: true }));
+test('dayMark: 종료일 12/05 → 진한 원, 왼쪽 반만 띠', () =>
+  assert.deepEqual(dayMark(SEL, '2026-12-05'), { mark: 'edge', bandLeft: true, bandRight: false }));
+test('dayMark: 범위 밖 12/06 → 표시 없음', () => assert.equal(dayMark(SEL, '2026-12-06').mark, null));
+test('dayMark: 하루만 선택 → 진한 원, 띠 없음', () =>
+  assert.deepEqual(dayMark({ start: '2026-12-05', end: null }, '2026-12-05'), { mark: 'edge', bandLeft: false, bandRight: false }));
+test('nextSelection: 열 때 하루 기간(시작=종료)을 미리 표시한 상태에서 12/10 → 새 시작일 12/10', () =>
+  assert.deepEqual(nextSelection({ start: '2026-12-05', end: '2026-12-05' }, '2026-12-10'), { start: '2026-12-10', end: null }));
+test('dayMark: 시작=종료(하루 기간) → 진한 원, 띠 없음', () =>
+  assert.deepEqual(dayMark({ start: '2026-12-05', end: '2026-12-05' }, '2026-12-05'), { mark: 'edge', bandLeft: false, bandRight: false }));

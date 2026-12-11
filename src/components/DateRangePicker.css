@@ -1,0 +1,212 @@
+/*
+  기간 선택 달력 (피그마 113:15340 / 116:4301)
+  카드: 폭 320, 여백 20, 모서리 20, 테두리 Gray/Light, 그림자 03(드롭다운과 같음), 줄 사이 16
+*/
+.date-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 320px;
+  border-color: var(--gray-light);
+  box-shadow: var(--shadow-menu);
+}
+
+/* ---------- 위: [2026년 ▾] [12월 ▾] ……… X ---------- */
+.date-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 연·월 사이 12 */
+.date-picker-selects {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 글자 + ▾(12) 사이 2. 글자 18 / 600 / 행간 1.4 / Text Main
+   실제 목록은 브라우저 기본 선택 목록(select)을 씀 — 겉모양만 글자처럼 */
+.date-picker-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.date-picker-select select {
+  appearance: none;
+  border: none;
+  background: none;
+  outline: none;
+  padding: 0;
+  font-size: 18px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-title);
+  color: var(--text-main);
+  cursor: pointer;
+  field-sizing: content; /* 상자 폭 = 보이는 글자 폭 → ▾가 글자 바로 옆(2) */
+}
+
+/* X: 아이콘 20, 누르는 영역 40×40 (모바일 고려). 바깥으로 10씩 넓혀 자리는 그대로 */
+.date-picker-close {
+  display: flex;
+  margin: -10px;
+  padding: 10px;
+}
+
+/* ---------- 요일: 40칸 × 7, 높이 24, 12 / Text Sub2 ---------- */
+.date-picker-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 40px);
+  font-size: 12px;
+  line-height: var(--lh-title);
+  letter-spacing: -0.025em; /* 글자 크기 기준 -2.5% (12px → -0.3) */
+  color: var(--text-sub2);
+}
+
+.date-picker-weekdays span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+}
+
+/* ---------- 날짜 스크롤 영역: 280 × 248, 이 안에서만 세로 스크롤 ----------
+   스크롤바는 피그마처럼 날짜 칸 오른쪽 여백 위에 놓이도록 영역을 오른쪽으로 14 넓힘 (날짜 칸 폭 280은 그대로)
+   position: relative → 달 위치(offsetTop)를 이 영역 기준으로 잼 */
+.date-picker-scroll {
+  position: relative;
+  width: 294px;
+  margin-right: -14px;
+  height: 248px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 스크롤바: 피그마처럼 폭 4 회색 막대(Gray/Regular, 둥글기 2), 위아래 화살표 없음 */
+.date-picker-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.date-picker-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
+.date-picker-scroll::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--gray-regular);
+}
+
+/* 위 webkit 규칙이 없는 브라우저(파이어폭스)만 얇은 기본 스크롤바 */
+@supports not selector(::-webkit-scrollbar) {
+  .date-picker-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--gray-regular) transparent;
+  }
+}
+
+/* 한 달: 제목 32, 주 사이 4, 아래 8 (피그마 한 달 높이 = 32 + 4 + 주 수 × 44 + 4) */
+.date-picker-month {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+
+/* 마지막 달도 제목을 맨 위까지 올릴 수 있게 아래 여유 (4주짜리 2월이면 영역보다 짧아서) */
+.date-picker-month:last-child {
+  min-height: 248px;
+}
+
+/* 월 제목 '2026년 12월': 12 / 600 / Text Sub, 왼쪽 12, 칸 아래쪽에 붙임 */
+.date-picker-month-title {
+  display: flex;
+  align-items: flex-end;
+  height: 32px;
+  padding: 0 12px 3px;
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-title);
+  letter-spacing: -0.025em;
+  color: var(--text-sub);
+}
+
+.date-picker-week {
+  display: grid;
+  grid-template-columns: repeat(7, 40px);
+}
+
+/* 날짜 칸 40×40, 숫자 15 / 행간 1.4 / Text Main */
+.date-picker-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+  line-height: var(--lh-title);
+  color: var(--text-main);
+}
+
+.date-picker-day.is-blank {
+  pointer-events: none;
+}
+
+/* 연한 띠 Primary/10 (칸 높이 전체, 시작·종료일은 가운데부터 반쪽) */
+.date-picker-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--primary-10);
+}
+
+/* 숫자는 띠 위. 시작·종료일은 진한 원(Primary/02, 지름 40) + 흰 굵은 글씨 */
+.date-picker-num {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+}
+
+.date-picker-day:not(.is-edge):hover .date-picker-num {
+  background: var(--bg-light);
+}
+
+.date-picker-day.is-edge .date-picker-num {
+  background: var(--primary-02);
+  color: var(--text-white);
+  font-weight: var(--weight-semibold);
+}
+
+/* 오늘: 숫자 아래 4px 점 (Primary/03), 칸 위에서 32 */
+.date-picker-today {
+  position: absolute;
+  top: 32px;
+  left: 18px;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--primary-03);
+}
+
+/* 시작·종료일 원 위에서도 점이 보이게 흰색 */
+.date-picker-day.is-edge .date-picker-today {
+  background: var(--bg-white);
+}
+
+/* ---------- 아래: [완료] 오른쪽 (글자 행간 1.4, 피그마) ---------- */
+.date-picker-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.date-picker-footer .popup-button {
+  line-height: var(--lh-title);
+}
