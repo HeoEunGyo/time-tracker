@@ -2,7 +2,9 @@
 // 데이터(기록, 계획, 하루 메모)·보기·날짜·선택을 여기서 관리하고, 바뀔 때마다 localStorage에 저장합니다.
 // 계획(kind 'plan')은 일 화면에만 보이고, 기록(kind 'record')과 똑같이 만들기·수정·삭제합니다.
 // 두 목록은 따로 저장되며, 블록을 고칠 때는 그 블록이 속한 목록만 바꿉니다.
-import { useEffect, useRef, useState } from 'react';
+// 카테고리(4차): 블록 색은 카테고리 색을 따르고, 미분류면 기록에 저장된 원래 색을 씁니다.
+//   이 색은 화면에 그릴 때만 정하고 기록의 color 값은 바꾸지 않습니다.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
 import DayView from './components/DayView.jsx';
 import MultiDayView from './components/MultiDayView.jsx';
@@ -13,7 +15,9 @@ import { addDays, daysBetween, formatDayTitle, formatRangeTitle, formatMonthDay,
 import { getRecordsForDate, isOverlap, resizeRecord, MINUTES_PER_DAY } from './lib/time.js';
 import {
   initStorage, saveRecords, loadPlans, savePlans, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
+  loadCategories, saveCategories,
 } from './lib/storage.js';
+import { colorizeBlocks } from './lib/categories.js';
 import { BREAKPOINTS } from './lib/breakpoints.js';
 import useMaxWidth from './hooks/useMaxWidth.js';
 import './App.css';
@@ -23,6 +27,7 @@ export default function App() {
   const [records, setRecords] = useState(initial.records);
   const [plans, setPlans] = useState(() => loadPlans());
   const [dayMemos, setDayMemos] = useState(initial.dayMemos);
+  const [categories, setCategories] = useState(() => loadCategories());
   const [days, setDays] = useState(() => loadView()); // 1 = 일, 7 = 주, 2~6 = 일수
   const [date, setDate] = useState(todayStr); // 일 화면의 날짜 / 여러 날 화면의 첫 날짜
   const [selectedId, setSelectedId] = useState(null);
@@ -43,6 +48,11 @@ export default function App() {
   useEffect(() => saveRecords(records), [records]);
   useEffect(() => savePlans(plans), [plans]);
   useEffect(() => saveDayMemos(dayMemos), [dayMemos]);
+  useEffect(() => saveCategories(categories), [categories]);
+
+  // 화면용 색 입히기: 카테고리 색 → 없으면 원래 색 (저장되는 records/plans의 color는 그대로)
+  const coloredRecords = useMemo(() => colorizeBlocks(records, categories), [records, categories]);
+  const coloredPlans = useMemo(() => colorizeBlocks(plans, categories), [plans, categories]);
 
   // 화면에 보일 기록: 시간 수정 중이면 임시 값을 덮어씌워 미리보기
   // (블록 끝을 끄는 중이어도 마찬가지)
@@ -55,8 +65,8 @@ export default function App() {
       mine.reduce((r, d) => (d.id === r.id ? { ...r, startMin: d.startMin, endMin: d.endMin } : r), item)
     );
   };
-  const shownRecords = withDrafts(records, 'record');
-  const shownPlans = withDrafts(plans, 'plan');
+  const shownRecords = withDrafts(coloredRecords, 'record');
+  const shownPlans = withDrafts(coloredPlans, 'plan');
 
   // 종류('plan' / 'record')별 목록과 바꾸는 함수
   const listOf = (kind) => (kind === 'plan' ? plans : records);
@@ -215,6 +225,8 @@ export default function App() {
             kindLabel={selectedKind === 'plan' ? '계획' : '기록'}
             dateLabel={`${formatMonthDay(selectedRecord.date)} ${weekdayLabel(selectedRecord.date)}`}
             onChange={(changes) => updateBlock(selectedKind, selectedRecord.id, changes)}
+            categories={categories}
+            onEditCategories={() => {}} // 카테고리 편집 팝업은 2단계에서 연결
             onDelete={() => deleteBlock(selectedKind, selectedRecord.id)}
             timeEdit={timeEdit}
           />

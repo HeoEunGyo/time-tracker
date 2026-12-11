@@ -88,14 +88,3 @@
   line-height: var(--lh-body);
   color: var(--text-disabled);
 }
-
-/* 색상 원 22px, 간격 10 */
-.record-detail .color-picker {
-  grid-template-columns: repeat(8, 22px);
-  gap: 10px;
-}
-
-.record-detail .color-swatch {
-  width: 22px;
-  height: 22px;
-}

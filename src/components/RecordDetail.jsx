@@ -1,8 +1,8 @@
-// 기록 상세: 업무 / 시간 / 색상 / 메모 / 기록 삭제.
+// 기록 상세: 업무 / 시간 / 카테고리 / 메모 / 기록 삭제. (4차: '색상' 칸은 카테고리로 바뀜)
 // 일 / 주 / 일수 화면 모두 블록 옆 팝오버(RecordPopover) 안에 들어갑니다.
 // 입력하는 즉시 onChange로 올려 보내서 왼쪽 블록에 바로 반영되고 저장됩니다.
 import { useEffect, useRef } from 'react';
-import ColorPicker from './ColorPicker.jsx';
+import CategoryChips from './CategoryChips.jsx';
 import TimeEditPopup from './TimeEditPopup.jsx';
 import { formatTimeLabel, formatDuration } from '../lib/time.js';
 import './RecordDetail.css';
@@ -10,7 +10,10 @@ import './RecordDetail.css';
 // timeEdit: 시간 팝업 관련 { draft, records, onOpen, onChange, onCommit, onCancel }. draft가 있으면 팝업이 열린 상태
 // dateLabel: 오른쪽 위에 보일 날짜 (예: '12.02 수')
 // kindLabel: '기록' 또는 '계획' — 제목('기록 상세')과 삭제 버튼 글자에 씀. 동작은 둘이 똑같음
-export default function RecordDetail({ record, onChange, onDelete, timeEdit, dateLabel, kindLabel = '기록' }) {
+// categories: 카테고리 목록, onEditCategories: '+ 편집' 칩을 눌렀을 때
+export default function RecordDetail({
+  record, onChange, onDelete, timeEdit, dateLabel, kindLabel = '기록', categories = [], onEditCategories,
+}) {
   const titleRef = useRef(null);
 
   // 방금 드래그로 만든(업무 이름이 빈) 기록이면 업무 칸에 바로 입력할 수 있게
@@ -68,8 +71,13 @@ export default function RecordDetail({ record, onChange, onDelete, timeEdit, dat
       </div>
 
       <div className="record-detail-field">
-        <span className="field-label">색상</span>
-        <ColorPicker value={record.color} onChange={(color) => onChange({ color })} />
+        <span className="field-label">카테고리</span>
+        <CategoryChips
+          categories={categories}
+          value={record.categoryId}
+          onChange={(categoryId) => onChange({ categoryId })}
+          onEdit={onEditCategories}
+        />
       </div>
 
       <div className="record-detail-field record-detail-memo">

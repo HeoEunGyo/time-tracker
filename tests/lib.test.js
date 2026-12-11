@@ -12,8 +12,9 @@ import { columnWidth, parsePx, nearestIndex, firstIndex } from '../src/lib/layou
 import { addDays, daysBetween, formatRangeTitle, formatMonthDay, weekdayLabel } from '../src/lib/date.js';
 import {
   initStorage, loadRecords, saveRecords, loadDayMemos, getDayMemo, setDayMemo, RECORDS_KEY, loadView, saveView,
-  loadPlans, savePlans, PLANS_KEY,
+  loadPlans, savePlans, PLANS_KEY, loadCategories, saveCategories, CATEGORIES_KEY,
 } from '../src/lib/storage.js';
+import { findCategory, blockColor, toggleCategoryId, colorizeBlocks } from '../src/lib/categories.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
 function fakeStorage() {
@@ -416,4 +417,71 @@ test('firstIndex: step 197 — x 196(간격 위에 멈춤) → 0, x 197 → 1, s
   assert.equal(firstIndex(196, 197), 0);
   assert.equal(firstIndex(197, 197), 1);
   assert.equal(firstIndex(500, 0), 0);
+});
+
+// ---------- 카테고리 (4차) ----------
+const CATS = [
+  { id: 'c1', name: '집중시간', color: 'time-08' },
+  { id: 'c2', name: '식사', color: 'time-14' },
+];
+test('findCategory: categoryId 없음 → null (미분류)', () => assert.equal(findCategory(CATS, undefined), null));
+test('findCategory: 지워진 카테고리 id → null (미분류)', () => assert.equal(findCategory(CATS, 'gone'), null));
+test('findCategory: "c2" → 식사', () => assert.equal(findCategory(CATS, 'c2').name, '식사'));
+test('blockColor: 기존 기록(categoryId 없음, time-01) → time-01 그대로', () =>
+  assert.equal(blockColor({ color: 'time-01' }, CATS), 'time-01'));
+test('blockColor: categoryId c1 → 카테고리 색 time-08', () =>
+  assert.equal(blockColor({ color: 'time-01', categoryId: 'c1' }, CATS), 'time-08'));
+test('blockColor: 카테고리 색을 time-03으로 바꾸면 → 블록도 time-03', () =>
+  assert.equal(blockColor({ color: 'time-01', categoryId: 'c1' }, [{ ...CATS[0], color: 'time-03' }]), 'time-03'));
+test('blockColor: 지워진 카테고리를 가리키는 기록 → 원래 색 time-01', () =>
+  assert.equal(blockColor({ color: 'time-01', categoryId: 'gone' }, CATS), 'time-01'));
+test('toggleCategoryId: 미분류에서 c1 클릭 → c1', () => assert.equal(toggleCategoryId(undefined, 'c1'), 'c1'));
+test('toggleCategoryId: c1에서 c2 클릭 → c2 (1개만 선택)', () => assert.equal(toggleCategoryId('c1', 'c2'), 'c2'));
+test('toggleCategoryId: c1에서 c1 다시 클릭 → undefined (미분류)', () =>
+  assert.equal(toggleCategoryId('c1', 'c1'), undefined));
+
+test('loadCategories: 저장된 것 없음 → [] (처음엔 카테고리 없음)', () => assert.deepEqual(loadCategories(fakeStorage()), []));
+test('loadCategories: 저장 → 불러오기 하면 같은 값', () => {
+  const s = fakeStorage();
+  saveCategories(CATS, s);
+  assert.deepEqual(loadCategories(s), CATS);
+});
+test('loadCategories: 깨진 JSON → []', () => {
+  const s = fakeStorage();
+  s.setItem(CATEGORIES_KEY, '{oops');
+  assert.deepEqual(loadCategories(s), []);
+});
+test('loadCategories: 이름 없는 항목은 빼고, 알 수 없는 색은 기본 색으로', () => {
+  const s = fakeStorage();
+  s.setItem(CATEGORIES_KEY, JSON.stringify([{ id: 'x' }, { id: 'c9', name: '알바', color: '???' }]));
+  assert.deepEqual(loadCategories(s), [{ id: 'c9', name: '알바', color: 'time-06' }]);
+});
+test('기존 기록(categoryId 없음)을 불러와도 필드가 그대로 → 미분류', () => {
+  const s = fakeStorage();
+  const old = { id: 'r1', date: '2026-12-02', startMin: 60, endMin: 120, title: '강의', color: 'time-01', memo: '' };
+  s.setItem(RECORDS_KEY, JSON.stringify([old]));
+  const [loaded] = loadRecords(s);
+  assert.deepEqual(loaded, old);
+  assert.equal(findCategory(CATS, loaded.categoryId), null);
+});
+test('미분류로 바꾼 기록(categoryId: undefined)을 저장하면 → categoryId 키가 아예 안 남음', () => {
+  const s = fakeStorage();
+  saveRecords([{ ...rec('r1', '2026-12-02', 60, 120), categoryId: undefined }], s);
+  assert.equal('categoryId' in JSON.parse(s.getItem(RECORDS_KEY))[0], false);
+});
+test('colorizeBlocks: 결과는 카테고리 색 time-08, 넣은 원래 목록의 color는 time-01 그대로', () => {
+  const list = [{ ...rec('r1', '2026-12-02', 60, 120), categoryId: 'c1' }];
+  const result = colorizeBlocks(list, CATS);
+  assert.equal(result[0].color, 'time-08');
+  assert.equal(list[0].color, 'time-01');
+});
+test('colorizeBlocks: 미분류 블록 → 원래 객체 그대로 (===)', () => {
+  const item = rec('r1', '2026-12-02', 60, 120);
+  assert.equal(colorizeBlocks([item], CATS)[0], item);
+});
+test('계획에 categoryId를 붙여 저장 → 불러오기: categoryId·color 둘 다 그대로', () => {
+  const s = fakeStorage();
+  const plan = { ...rec('p1', '2026-12-02', 60, 120), categoryId: 'c1' };
+  savePlans([plan], s);
+  assert.deepEqual(loadPlans(s), [plan]);
 });

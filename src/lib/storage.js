@@ -5,6 +5,8 @@
 //   "timetraker.dayMemos" → [{ date, text }, ...]
 //   "timetraker.plans"    → 계획 블록. 기록과 같은 모양 [{ id, date, startMin, endMin, title, color, memo }, ...]
 //                           (3차에 추가한 새 키 — 기존 기록 키와 완전히 따로 저장)
+//   "timetraker.categories" → [{ id, name, color }, ...]  (4차에 추가한 새 키. 처음엔 빈 목록)
+//                           기록·계획에는 선택값 categoryId 하나만 붙음 (없으면 미분류)
 import { sampleRecords, sampleDayMemos } from '../data/sample.js';
 import { normalizeColor } from './colors.js';
 
@@ -12,6 +14,7 @@ export const RECORDS_KEY = 'timetraker.records';
 export const DAY_MEMOS_KEY = 'timetraker.dayMemos';
 export const VIEW_KEY = 'timetraker.view';
 export const PLANS_KEY = 'timetraker.plans';
+export const CATEGORIES_KEY = 'timetraker.categories';
 
 function defaultStorage() {
   return globalThis.localStorage;
@@ -60,6 +63,20 @@ export function loadPlans(storage = defaultStorage()) {
 
 export function savePlans(plans, storage = defaultStorage()) {
   writeJSON(PLANS_KEY, plans, storage);
+}
+
+// ---------- 카테고리 ----------
+// 저장된 게 없으면 빈 목록. id·이름이 없는 깨진 항목은 빼고, 색은 이름(time-xx)으로 맞춤
+export function loadCategories(storage = defaultStorage()) {
+  const value = readJSON(CATEGORIES_KEY, [], storage);
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string')
+    .map((c) => ({ id: c.id, name: c.name, color: normalizeColor(c.color) }));
+}
+
+export function saveCategories(categories, storage = defaultStorage()) {
+  writeJSON(CATEGORIES_KEY, categories, storage);
 }
 
 // ---------- 하루 메모 ----------
