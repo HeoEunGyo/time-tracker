@@ -23,6 +23,7 @@ import {
   mondayOf, dayPeriod, weekPeriod, rangePeriod, periodLength, shiftPeriod, formatPeriodTitle, periodFromRecordView,
   recordViewFromPeriod, changePeriodType, periodIncludes, recordViewLabel,
 } from '../src/lib/period.js';
+import { minutesInPeriod, computeStats, formatHoursMinutes, donutAngles } from '../src/lib/stats.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
 function fakeStorage() {
@@ -593,4 +594,66 @@ test('periodIncludes: 12/07~13 안에 12/13 → true, 12/14 → false', () => {
 });
 test('recordViewLabel: 1 → 일, 7 → 주, 3 → 3일', () =>
   assert.deepEqual([1, 7, 3].map(recordViewLabel), ['일', '주', '3일']));
+
+// ---------- 4차 4단계: 통계 계산 ----------
+const P = (start, end = start) => ({ type: 'range', start, end });
+const R = (date, startMin, endMin, title, categoryId) => ({ id: `${date}-${startMin}`, date, startMin, endMin, title, color: 'time-01', memo: '', categoryId });
+test('minutesInPeriod: 12/02 09:00~10:30, 기간 12/02 → 90', () => assert.equal(minutesInPeriod(R('2026-12-02', t(9), t(10, 30)), P('2026-12-02')), 90));
+test('minutesInPeriod: 기간 밖(12/01) 기록 → 0', () => assert.equal(minutesInPeriod(R('2026-12-01', t(9), t(10)), P('2026-12-02')), 0));
+test('minutesInPeriod: 자정 넘는 12/01 23:00~익일 01:00, 기간 12/02 → 60 (기간 안 부분만)', () =>
+  assert.equal(minutesInPeriod(R('2026-12-01', t(23), t(25)), P('2026-12-02')), 60));
+test('minutesInPeriod: 자정 넘는 12/02 23:00~익일 01:00, 기간 12/02 → 60', () =>
+  assert.equal(minutesInPeriod(R('2026-12-02', t(23), t(25)), P('2026-12-02')), 60));
+test('minutesInPeriod: 자정 넘는 12/02 23:00~익일 01:00, 기간 12/02~03 → 120', () =>
+  assert.equal(minutesInPeriod(R('2026-12-02', t(23), t(25)), P('2026-12-02', '2026-12-03')), 120));
+test('minutesInPeriod: 기간 마지막 날 12/08 23:30~익일 00:30, 주 12/02~08 → 30', () =>
+  assert.equal(minutesInPeriod(R('2026-12-08', t(23, 30), t(24, 30)), P('2026-12-02', '2026-12-08')), 30));
+
+const SCATS = [
+  { id: 'focus', name: '집중시간', color: 'time-08' },
+  { id: 'meal', name: '식사', color: 'time-04' },
+];
+const SREC = [
+  R('2026-12-02', t(9), t(11), 'Claude Code 강의', 'focus'), // 120
+  R('2026-12-02', t(13), t(14), ' Claude Code 강의 ', 'focus'), // 60 (앞뒤 공백 → 같은 업무)
+  R('2026-12-02', t(14), t(15), '디자인 리뷰', 'focus'), // 60
+  R('2026-12-02', t(12), t(13), '점심', 'meal'), // 60
+  R('2026-12-02', t(15), t(16), '산책', undefined), // 60 미분류
+  R('2026-12-02', t(16), t(16, 30), '정리', 'deleted'), // 30 지워진 카테고리 → 미분류
+  R('2026-12-05', t(9), t(10), '기간 밖', 'meal'),
+];
+test('computeStats: 전체 390분, 카테고리 순서 집중시간(240) → 식사(60) → 미분류(90, 더 커도 맨 아래)', () => {
+  const r = computeStats(SREC, SCATS, P('2026-12-02'));
+  assert.equal(r.totalMin, 390);
+  assert.deepEqual(r.groups.map((g) => [g.name, g.minutes]), [['집중시간', 240], ['식사', 60], ['미분류', 90]]);
+});
+test('computeStats: 미분류 = categoryId 없음 + 지워진 카테고리, 색은 null(화면에서 회색)', () => {
+  const un = computeStats(SREC, SCATS, P('2026-12-02')).groups.at(-1);
+  assert.equal(un.id, null);
+  assert.equal(un.color, null);
+  assert.deepEqual(un.activities.map((a) => a.name), ['산책', '정리']);
+});
+test('computeStats: 업무 이름 앞뒤 공백은 같은 업무로 → "Claude Code 강의" 180분, 카테고리 안 75%', () => {
+  const focus = computeStats(SREC, SCATS, P('2026-12-02')).groups[0];
+  assert.deepEqual(focus.activities[0], { name: 'Claude Code 강의', minutes: 180, percent: 75 });
+  assert.deepEqual(focus.activities[1], { name: '디자인 리뷰', minutes: 60, percent: 25 });
+});
+test('computeStats: 카테고리 % = 기간 전체 대비 (240/390 → 62%)', () =>
+  assert.equal(computeStats(SREC, SCATS, P('2026-12-02')).groups[0].percent, 62));
+test('computeStats: 업무 이름이 비면 "이름 없음"으로 묶음', () =>
+  assert.equal(computeStats([R('2026-12-02', t(9), t(10), '  ')], [], P('2026-12-02')).groups[0].activities[0].name, '이름 없음'));
+test('computeStats: 기간에 기록 없음 → totalMin 0, groups []', () =>
+  assert.deepEqual(computeStats(SREC, SCATS, P('2026-12-20')), { totalMin: 0, groups: [] }));
+test('computeStats: 옛 기록(categoryId 키 없음)도 미분류로 계산', () => {
+  const old = { id: 'o', date: '2026-12-02', startMin: 0, endMin: 30, title: '옛', color: '#FF5252', memo: '' };
+  assert.equal(computeStats([old], SCATS, P('2026-12-02')).groups[0].name, '미분류');
+});
+test('formatHoursMinutes: 1120 → "18시간 40분"', () => assert.equal(formatHoursMinutes(1120), '18시간 40분'));
+test('formatHoursMinutes: 420 → "7시간"', () => assert.equal(formatHoursMinutes(420), '7시간'));
+test('formatHoursMinutes: 45 → "45분"', () => assert.equal(formatHoursMinutes(45), '45분'));
+test('donutAngles: 75% + 25% → [0~270], [270~360] (12시부터 시계 방향)', () =>
+  assert.deepEqual(donutAngles([{ minutes: 3 }, { minutes: 1 }], 4), [
+    { startAngle: 0, endAngle: 270 },
+    { startAngle: 270, endAngle: 360 },
+  ]));
 

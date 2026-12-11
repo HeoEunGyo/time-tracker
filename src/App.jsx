@@ -243,7 +243,8 @@ export default function App() {
       <Header mode={mode} onModeChange={changeMode} {...headerProps} />
       {isStats ? (
         <main className="app-body is-stats">
-          <StatsView records={records} categories={categories} period={period} />
+          {/* key: 기간이 바뀌면 펼친 카테고리를 모두 접음 */}
+          <StatsView key={`${period.start}~${period.end}`} records={records} categories={categories} period={period} />
         </main>
       ) : (
         // 기록 화면

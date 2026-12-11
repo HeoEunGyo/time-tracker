@@ -1,0 +1,31 @@
+/* 도넛 차트 260 × 260. 툴팁은 마우스 위치 위쪽에 */
+.donut {
+  position: relative;
+  width: 260px;
+  height: 260px;
+}
+
+.donut svg {
+  display: block;
+}
+
+.donut-slice {
+  cursor: default;
+}
+
+/* 툴팁: 팝업과 같은 흰 카드(작게). 13 / 400 / Text Main, 마우스 위 12px */
+.donut-tooltip {
+  position: absolute;
+  z-index: 10;
+  transform: translate(-50%, calc(-100% - 12px));
+  padding: 6px 10px;
+  background: var(--bg-white);
+  border: 1px solid var(--gray-regular);
+  border-radius: 8px;
+  box-shadow: var(--shadow-menu);
+  font-size: 13px;
+  line-height: var(--lh-body);
+  color: var(--text-main);
+  white-space: nowrap;
+  pointer-events: none;
+}

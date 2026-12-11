@@ -1,0 +1,246 @@
+/*
+  통계 화면 (피그마 111:4190). 박스로 감싸지 않음.
+  본문 여백: 위 32, 아래 48 (양옆 40은 .app-body)
+  [도넛 영역 400 (오른쪽 여백 40)] | 세로선 1 | [목록 (왼쪽 여백 40)]
+*/
+.app-body.is-stats {
+  padding-top: 32px;
+  padding-bottom: 48px;
+}
+
+.stats {
+  display: flex;
+  align-items: stretch;
+}
+
+/* 제목: 18 / 600 / 행간 1.3 / Text Main ('카테고리 비율', '카테고리별 시간') */
+.stats-heading {
+  font-size: 18px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-display);
+  color: var(--text-main);
+}
+
+/* ---------- 도넛 영역 ---------- */
+.stats-chart {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 400px;
+  padding-right: 40px;
+}
+
+/* 남은 높이의 가운데에 도넛 */
+.stats-chart-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stats-divider {
+  flex: none;
+  width: 1px;
+  background: var(--gray-regular);
+}
+
+/* ---------- 목록 ---------- */
+.stats-list {
+  flex: 1;
+  min-width: 0;
+  padding-left: 40px;
+}
+
+.stats-list-title {
+  padding-bottom: 8px;
+}
+
+/* 펼친 카테고리는 아래 12 띄움 */
+.stats-category.is-open {
+  padding-bottom: 12px;
+}
+
+/* 한 줄: [점] 이름 160 | 막대 | 시간 96 | % 40 | 화살표 16, 사이 12 */
+.stats-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+
+/* 카테고리 행: 위아래 14 */
+.stats-category-row {
+  position: relative;
+  padding: 14px 0;
+  cursor: pointer;
+}
+
+/* 강조(도넛 조각·행에 마우스): 행 뒤에 BG/Light 바탕 (양옆 8 넓게, 모서리 8) — 줄 위치는 그대로 */
+.stats-category-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 -8px;
+  z-index: -1;
+  border-radius: 8px;
+}
+
+.stats-category-row.is-highlighted::before {
+  background: var(--bg-light);
+}
+
+.stats-category {
+  position: relative;
+  z-index: 0; /* 강조 바탕(z-index -1)이 목록 뒤로 숨지 않게 */
+}
+
+/* 색 점 10 */
+.stats-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--group-color);
+}
+
+/* 이름: 160 고정, 넘치면 … */
+.stats-name {
+  flex: none;
+  width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-category-row .stats-name {
+  font-size: 16px;
+  line-height: var(--lh-title);
+  color: var(--text-main);
+}
+
+/* 미분류 이름은 Text/Sub2 (피그마) */
+.stats-category-row.is-uncategorized .stats-name {
+  color: var(--text-sub2);
+}
+
+/* 막대: 남은 폭 전부. 카테고리 높이 8 / 모서리 4 */
+.stats-bar {
+  position: relative;
+  flex: 1;
+  min-width: 1px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--gray-light);
+}
+
+.stats-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--group-color);
+}
+
+/* 시간 96 / % 40: 오른쪽 정렬 */
+.stats-time {
+  flex: none;
+  width: 96px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stats-percent {
+  flex: none;
+  width: 40px;
+  text-align: right;
+}
+
+.stats-category-row .stats-time {
+  font-size: 15px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-title);
+  color: var(--text-main);
+}
+
+.stats-category-row .stats-percent {
+  font-size: 14px;
+  line-height: var(--lh-title);
+  color: var(--text-sub2);
+}
+
+.stats-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- 활동(업무) 행: 위 6 아래 7 (높이 32), 왼쪽 22 들여쓰기 → 막대 시작이 카테고리 행과 일렬 ---------- */
+.stats-activity-row {
+  padding: 6px 0 7px 22px;
+}
+
+.stats-activity-row .stats-name {
+  font-size: 13px;
+  line-height: var(--lh-body);
+  color: var(--text-sub2);
+}
+
+/* 활동 막대: 높이 4 / 모서리 3 */
+.stats-activity-row .stats-bar {
+  height: 4px;
+  border-radius: 3px;
+}
+
+.stats-activity-row .stats-time {
+  font-size: 13px;
+  line-height: var(--lh-body);
+  color: var(--text-sub);
+}
+
+.stats-activity-row .stats-percent {
+  font-size: 12px;
+  line-height: var(--lh-body);
+  color: var(--text-disabled);
+}
+
+/* ---------- 기록이 없을 때 (113:14694): 남은 본문 높이의 가운데에 안내 글 16 / Text Sub2 ----------
+   높이 = 화면 높이 − 헤더(73) − 본문 위아래 여백(32 + 48) */
+.stats-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 73px - 32px - 48px);
+  font-size: 16px;
+  line-height: var(--lh-body);
+  color: var(--text-sub2);
+}
+
+/* ---------- 800px 이하 (111:4328): 도넛 위, 목록 아래, 사이 40. 구분선 없음(피그마) ---------- */
+.is-stacked .stats {
+  flex-direction: column;
+  gap: 40px;
+}
+
+.is-stacked .stats-chart {
+  width: 100%;
+  padding-right: 0;
+  gap: 0;
+}
+
+/* 차트 영역 높이 340 (피그마) */
+.is-stacked .stats-chart-area {
+  flex: none;
+  height: 340px;
+}
+
+/* 피그마 800px 시안에는 선이 없음 → 숨김 */
+.is-stacked .stats-divider {
+  display: none;
+}
+
+.is-stacked .stats-list {
+  padding-left: 0;
+}
