@@ -1,11 +1,55 @@
 /*
   통계 화면 (피그마 111:4190). 박스로 감싸지 않음.
   본문 여백: 위 32, 아래 48 (양옆 40은 .app-body)
-  [도넛 영역 400 (오른쪽 여백 40)] | 세로선 1 | [목록 (왼쪽 여백 40)]
+  [요약 (높이 57.2 = 19.6 + 4 + 33.6)] → 32 → 가로선 1 → 32 → [도넛 영역 400 (오른쪽 여백 40)] | 세로선 1 | [목록 (왼쪽 여백 40)]
 */
 .app-body.is-stats {
   padding-top: 32px;
   padding-bottom: 48px;
+}
+
+/* 요약 / 가로선 / 차트·목록을 위아래로, 사이 32 */
+.stats-page {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+/* ---------- 요약 (피그마 126:7161): [전체 시간] [기록된 시간] 가로, 사이 56 ---------- */
+.stats-summary {
+  display: flex;
+  gap: 56px;
+}
+
+/* 라벨 위, 숫자 아래, 사이 4 */
+.stats-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* 라벨: 14 / 행간 1.4 / Text Sub2 */
+.stats-summary-item dt {
+  font-size: 14px;
+  line-height: var(--lh-title);
+  letter-spacing: -0.025em;
+  color: var(--text-sub2);
+}
+
+/* 숫자: 24 / 600 / 행간 1.4 / Text Main (Headline 5) */
+.stats-summary-item dd {
+  font-size: 24px;
+  font-weight: var(--weight-semibold);
+  line-height: var(--lh-title);
+  letter-spacing: -0.025em;
+  color: var(--text-main);
+}
+
+/* 요약 아래 가로선: 1px Gray/Regular */
+.stats-summary-divider {
+  height: 1px;
+  background: var(--gray-regular);
 }
 
 .stats {

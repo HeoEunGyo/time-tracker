@@ -4,9 +4,19 @@
 import { daysBetween } from './date.js';
 import { MINUTES_PER_DAY } from './time.js';
 import { findCategory } from './categories.js';
+import { periodLength } from './period.js';
 
 export const UNCATEGORIZED_NAME = '미분류';
 export const UNTITLED_NAME = '이름 없음'; // 업무 이름이 비어 있는 기록을 묶는 이름
+
+/**
+ * 요약의 '전체 시간' (분) = 기간 날 수 × 24시간.
+ * 오늘·미래 날짜가 섞여 있어도 그대로 날 수 × 24시간 (단순하게)
+ * 일 1440(24시간), 주 10080(168시간), 직접 선택 10일 14400(240시간)
+ */
+export function periodTotalMin(period) {
+  return periodLength(period) * MINUTES_PER_DAY;
+}
 
 /**
  * 기록 하나가 기간 안에 걸친 분.

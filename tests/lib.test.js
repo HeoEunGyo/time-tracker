@@ -24,7 +24,7 @@ import {
   recordViewFromPeriod, changePeriodType, periodIncludes, recordViewLabel,
 } from '../src/lib/period.js';
 import { monthList, monthWeeks, daysInMonth, addMonths, nextSelection, dayMark } from '../src/lib/calendar.js';
-import { minutesInPeriod, computeStats, formatHoursMinutes, donutAngles } from '../src/lib/stats.js';
+import { minutesInPeriod, computeStats, formatHoursMinutes, donutAngles, periodTotalMin } from '../src/lib/stats.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
 function fakeStorage() {
@@ -703,3 +703,31 @@ test('nextSelection: 열 때 하루 기간(시작=종료)을 미리 표시한 �
   assert.deepEqual(nextSelection({ start: '2026-12-05', end: '2026-12-05' }, '2026-12-10'), { start: '2026-12-10', end: null }));
 test('dayMark: 시작=종료(하루 기간) → 진한 원, 띠 없음', () =>
   assert.deepEqual(dayMark({ start: '2026-12-05', end: '2026-12-05' }, '2026-12-05'), { mark: 'edge', bandLeft: false, bandRight: false }));
+
+// ---------- 4차 6단계: 통계 상단 요약 ----------
+test('periodTotalMin: 일 → 24시간', () => assert.equal(formatHoursMinutes(periodTotalMin(P('2026-12-11'))), '24시간'));
+test('periodTotalMin: 주 12/07~13 → 168시간', () =>
+  assert.equal(formatHoursMinutes(periodTotalMin({ type: 'week', start: '2026-12-07', end: '2026-12-13' })), '168시간'));
+test('periodTotalMin: 직접 선택 10일 12/01~10 → 240시간', () =>
+  assert.equal(formatHoursMinutes(periodTotalMin(P('2026-12-01', '2026-12-10'))), '240시간'));
+test('periodTotalMin: 해 넘김 12/28~01/03 → 168시간', () =>
+  assert.equal(periodTotalMin(P('2026-12-28', '2027-01-03')), 168 * 60));
+test('periodTotalMin: 미래 날짜가 섞여도 날 수 × 24시간 (12/10~12/20 → 264시간)', () =>
+  assert.equal(periodTotalMin(P('2026-12-10', '2026-12-20')), 264 * 60));
+test('formatHoursMinutes: 3150 → "52시간 30분"', () => assert.equal(formatHoursMinutes(3150), '52시간 30분'));
+test('기록된 시간 = 카테고리별 시간의 합 (미분류 포함, 390분)', () => {
+  const r = computeStats(SREC, SCATS, P('2026-12-02'));
+  assert.equal(r.groups.reduce((sum, g) => sum + g.minutes, 0), r.totalMin);
+  assert.equal(r.totalMin, 390);
+});
+test('기록된 시간 = 카테고리별 합: 기간 경계·자정 넘김 기록이 섞인 주', () => {
+  const recs = [
+    ...SREC,
+    R('2026-12-01', t(23), t(25), '전날 밤', 'focus'), // 기간 앞날 → 12/02 0~1시 60분만
+    R('2026-12-08', t(23, 30), t(24, 30), '마지막 밤', 'meal'), // 마지막 날 → 30분만
+    R('2026-12-04', t(22), t(26), '야간', undefined), // 기간 안 자정 넘김 → 240분 전부
+  ];
+  const r = computeStats(recs, SCATS, P('2026-12-02', '2026-12-08'));
+  assert.equal(r.groups.reduce((sum, g) => sum + g.minutes, 0), r.totalMin);
+  assert.equal(r.totalMin, 390 + 60 + 60 + 30 + 240); // SREC의 12/05 기록(60분)은 이 주(12/02~08)에 포함됨
+});

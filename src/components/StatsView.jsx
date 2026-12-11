@@ -1,9 +1,10 @@
 // 통계 화면 (피그마 111:4190 / 기록 없음 113:14694 / 800px 이하 111:4328)
+//   맨 위: 요약 [전체 시간] [기록된 시간] → 가로 구분선 (800px 이하도 그대로 가로)
 //   왼쪽: '카테고리 비율' + 도넛 차트 | 세로 구분선 | 오른쪽: '카테고리별 시간' 목록
 //   800px 이하(is-stacked)는 도넛 위, 목록 아래로 쌓임 (StatsView.css)
 // 계산은 lib/stats.js. 도넛 조각에 마우스를 올리면 툴팁 + 오른쪽 해당 행 강조 (행에 올려도 같은 강조)
 import { useMemo, useState } from 'react';
-import { computeStats, formatHoursMinutes, groupCssColor } from '../lib/stats.js';
+import { computeStats, formatHoursMinutes, groupCssColor, periodTotalMin } from '../lib/stats.js';
 import Donut from './Donut.jsx';
 import chevronDown from '../assets/icons/chevron-down-sub2.svg';
 import chevronUp from '../assets/icons/chevron-up-sub2.svg';
@@ -38,65 +39,81 @@ export default function StatsView({ records, categories, period }) {
   }
 
   return (
-    <div className="stats">
-      <section className="stats-chart">
-        <h2 className="stats-heading">카테고리 비율</h2>
-        <div className="stats-chart-area">
-          <Donut
-            groups={stats.groups}
-            totalMin={stats.totalMin}
-            getKey={groupKey}
-            onHover={setHovered}
-          />
+    <div className="stats-page">
+      {/* 요약: 전체 시간 = 날 수 × 24시간, 기록된 시간 = 카테고리별 시간의 합 (% 기준도 이것) */}
+      <dl className="stats-summary">
+        <div className="stats-summary-item">
+          <dt>전체 시간</dt>
+          <dd>{formatHoursMinutes(periodTotalMin(period))}</dd>
         </div>
-      </section>
+        <div className="stats-summary-item">
+          <dt>기록된 시간</dt>
+          <dd>{formatHoursMinutes(stats.totalMin)}</dd>
+        </div>
+      </dl>
 
-      <div className="stats-divider" aria-hidden="true" />
+      <div className="stats-summary-divider" aria-hidden="true" />
 
-      <section className="stats-list">
-        <h2 className="stats-heading stats-list-title">카테고리별 시간</h2>
-        {stats.groups.map((group) => {
-          const key = groupKey(group);
-          const isOpen = expanded.has(key);
-          const color = groupCssColor(group.color);
-          return (
-            <div key={key} className={`stats-category${isOpen ? ' is-open' : ''}`} style={{ '--group-color': color }}>
-              <button
-                type="button"
-                className={`stats-row stats-category-row${hovered === key ? ' is-highlighted' : ''}${
-                  group.id === null ? ' is-uncategorized' : ''
-                }`}
-                aria-expanded={isOpen}
-                onClick={() => toggle(key)}
-                onMouseEnter={() => setHovered(key)}
-                onMouseLeave={() => setHovered(null)}
-              >
-                <span className="stats-dot" aria-hidden="true" />
-                <span className="stats-name" title={group.name}>
-                  {group.name}
-                </span>
-                <Bar percent={(group.minutes / maxMinutes) * 100} />
-                <span className="stats-time">{formatHoursMinutes(group.minutes)}</span>
-                <span className="stats-percent">{group.percent}%</span>
-                <img className="stats-chevron" src={isOpen ? chevronUp : chevronDown} width="16" height="16" alt="" />
-              </button>
+      <div className="stats">
+        <section className="stats-chart">
+          <h2 className="stats-heading">카테고리 비율</h2>
+          <div className="stats-chart-area">
+            <Donut
+              groups={stats.groups}
+              totalMin={stats.totalMin}
+              getKey={groupKey}
+              onHover={setHovered}
+            />
+          </div>
+        </section>
 
-              {isOpen &&
-                group.activities.map((activity) => (
-                  <div key={activity.name} className="stats-row stats-activity-row">
-                    <span className="stats-name" title={activity.name}>
-                      {activity.name}
-                    </span>
-                    <Bar percent={activity.percent} />
-                    <span className="stats-time">{formatHoursMinutes(activity.minutes)}</span>
-                    <span className="stats-percent">{activity.percent}%</span>
-                    <span className="stats-chevron" aria-hidden="true" />
-                  </div>
-                ))}
-            </div>
-          );
-        })}
-      </section>
+        <div className="stats-divider" aria-hidden="true" />
+
+        <section className="stats-list">
+          <h2 className="stats-heading stats-list-title">카테고리별 시간</h2>
+          {stats.groups.map((group) => {
+            const key = groupKey(group);
+            const isOpen = expanded.has(key);
+            const color = groupCssColor(group.color);
+            return (
+              <div key={key} className={`stats-category${isOpen ? ' is-open' : ''}`} style={{ '--group-color': color }}>
+                <button
+                  type="button"
+                  className={`stats-row stats-category-row${hovered === key ? ' is-highlighted' : ''}${
+                    group.id === null ? ' is-uncategorized' : ''
+                  }`}
+                  aria-expanded={isOpen}
+                  onClick={() => toggle(key)}
+                  onMouseEnter={() => setHovered(key)}
+                  onMouseLeave={() => setHovered(null)}
+                >
+                  <span className="stats-dot" aria-hidden="true" />
+                  <span className="stats-name" title={group.name}>
+                    {group.name}
+                  </span>
+                  <Bar percent={(group.minutes / maxMinutes) * 100} />
+                  <span className="stats-time">{formatHoursMinutes(group.minutes)}</span>
+                  <span className="stats-percent">{group.percent}%</span>
+                  <img className="stats-chevron" src={isOpen ? chevronUp : chevronDown} width="16" height="16" alt="" />
+                </button>
+
+                {isOpen &&
+                  group.activities.map((activity) => (
+                    <div key={activity.name} className="stats-row stats-activity-row">
+                      <span className="stats-name" title={activity.name}>
+                        {activity.name}
+                      </span>
+                      <Bar percent={activity.percent} />
+                      <span className="stats-time">{formatHoursMinutes(activity.minutes)}</span>
+                      <span className="stats-percent">{activity.percent}%</span>
+                      <span className="stats-chevron" aria-hidden="true" />
+                    </div>
+                  ))}
+              </div>
+            );
+          })}
+        </section>
+      </div>
     </div>
   );
 }
