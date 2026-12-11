@@ -4,6 +4,7 @@
 export const BREAKPOINTS = {
   // 이 폭 이하: 일 화면을 [시간 기록] 위 / [메모] 아래로 쌓음 → class 'is-stacked'
   stacked: 800,
-  // 이 폭 이하: 헤더를 두 줄로 나눔 ([이전] 날짜 [다음] / [오늘] … [보기 선택]) → class 'is-header-2rows'
-  headerTwoRows: 520,
+  // 이 폭 이하: 헤더를 두 줄로 나눔 ([이전] 날짜 [다음] / [오늘] [기록 | 통계] … [보기 선택]) → class 'is-header-2rows'
+  // (4차: 토글이 생겨 520 → 688. 가장 긴 통계 제목 '2026년 12월 30일 – 2027년 11월 25일'이 한 줄에 685px 필요)
+  headerTwoRows: 688,
 };

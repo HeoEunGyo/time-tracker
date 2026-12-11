@@ -1,21 +1,15 @@
-// 보기 선택 버튼 + 드롭다운: 일 / 주 / 일수 > (2일~6일 하위 메뉴)
-// days: 1 = 일, 7 = 주, 2~6 = 일수
+// 보기 선택 버튼 + 드롭다운 (피그마 113:14960 '선택')
+// 기록 화면: 일 / 주 / 일수 › (2일~6일 하위 메뉴)
+// 통계 화면: 일 / 주 / 직접 선택 › (누르면 기간 달력 — 5단계)
+// items: [{ key, label, selected, onSelect?, sub?: [{ key, label, selected, onSelect }], arrow? }]
+//   sub가 있으면 마우스를 올리거나 눌렀을 때 하위 메뉴를 펼침. arrow는 오른쪽 › 표시만
 import { useEffect, useRef, useState } from 'react';
 import chevronDown from '../assets/icons/chevron-down.svg';
-import chevronRight from '../assets/icons/chevron-right.svg';
 import './ViewMenu.css';
 
-const SUB_DAYS = [2, 3, 4, 5, 6];
-
-export function viewLabel(days) {
-  if (days === 1) return '일';
-  if (days === 7) return '주';
-  return `${days}일`;
-}
-
-export default function ViewMenu({ days, onChange }) {
+export default function ViewMenu({ label, items }) {
   const [open, setOpen] = useState(false);
-  const [subOpen, setSubOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(null); // 하위 메뉴가 펼쳐진 항목 key
   const rootRef = useRef(null);
 
   // 바깥을 누르거나 Esc → 닫기
@@ -35,13 +29,11 @@ export default function ViewMenu({ days, onChange }) {
     };
   }, [open]);
 
-  function choose(value) {
-    onChange(value);
+  function choose(onSelect) {
     setOpen(false);
-    setSubOpen(false);
+    setSubOpen(null);
+    onSelect?.();
   }
-
-  const isMultiDays = days >= 2 && days <= 6;
 
   return (
     <div className="view-menu" ref={rootRef}>
@@ -52,42 +44,55 @@ export default function ViewMenu({ days, onChange }) {
         aria-expanded={open}
         onClick={() => {
           setOpen((v) => !v);
-          setSubOpen(false);
+          setSubOpen(null);
         }}
       >
-        <span>{viewLabel(days)}</span>
+        <span>{label}</span>
         <img src={chevronDown} width="16" height="16" alt="" />
       </button>
 
       {open && (
         <div className="view-menu-list" role="menu">
-          <MenuItem selected={days === 1} onClick={() => choose(1)} onHover={() => setSubOpen(false)}>
-            일
-          </MenuItem>
-          <MenuItem selected={days === 7} onClick={() => choose(7)} onHover={() => setSubOpen(false)}>
-            주
-          </MenuItem>
-          <div className="view-menu-sub-wrap" onMouseEnter={() => setSubOpen(true)}>
-            <MenuItem selected={isMultiDays} onClick={() => setSubOpen((v) => !v)} hasSub active={subOpen}>
-              일수
-            </MenuItem>
-            {subOpen && (
-              <div className="view-menu-list view-menu-sub" role="menu">
-                {SUB_DAYS.map((n) => (
-                  <MenuItem key={n} selected={days === n} onClick={() => choose(n)}>
-                    {n}일
-                  </MenuItem>
-                ))}
+          {items.map((item) =>
+            item.sub ? (
+              <div key={item.key} className="view-menu-sub-wrap" onMouseEnter={() => setSubOpen(item.key)}>
+                <MenuItem
+                  selected={item.selected}
+                  onClick={() => setSubOpen((v) => (v === item.key ? null : item.key))}
+                  arrow
+                  active={subOpen === item.key}
+                >
+                  {item.label}
+                </MenuItem>
+                {subOpen === item.key && (
+                  <div className="view-menu-list view-menu-sub" role="menu">
+                    {item.sub.map((sub) => (
+                      <MenuItem key={sub.key} selected={sub.selected} onClick={() => choose(sub.onSelect)}>
+                        {sub.label}
+                      </MenuItem>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            ) : (
+              <MenuItem
+                key={item.key}
+                selected={item.selected}
+                arrow={item.arrow}
+                onClick={() => choose(item.onSelect)}
+                onHover={() => setSubOpen(null)}
+              >
+                {item.label}
+              </MenuItem>
+            )
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function MenuItem({ selected, onClick, onHover, hasSub, active, children }) {
+function MenuItem({ selected, onClick, onHover, arrow, active, children }) {
   return (
     <button
       type="button"
@@ -97,7 +102,8 @@ function MenuItem({ selected, onClick, onHover, hasSub, active, children }) {
       onMouseEnter={onHover}
     >
       <span>{children}</span>
-      {hasSub && <img src={chevronRight} width="14" height="14" alt="" />}
+      {/* › : 아래 화살표를 -90도 돌린 16px 아이콘 (피그마와 같음) */}
+      {arrow && <img className="view-menu-arrow" src={chevronDown} width="16" height="16" alt="" />}
     </button>
   );
 }

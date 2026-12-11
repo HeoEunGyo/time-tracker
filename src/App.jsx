@@ -1,4 +1,4 @@
-// 앱: 일 화면 / 여러 날 화면(주, 2~6일)
+// 앱: 기록 화면(일 / 여러 날: 주, 2~6일) + 통계 화면(일 / 주 / 직접 선택)
 // 데이터(기록, 계획, 하루 메모)·보기·날짜·선택을 여기서 관리하고, 바뀔 때마다 localStorage에 저장합니다.
 // 계획(kind 'plan')은 일 화면에만 보이고, 기록(kind 'record')과 똑같이 만들기·수정·삭제합니다.
 // 두 목록은 따로 저장되며, 블록을 고칠 때는 그 블록이 속한 목록만 바꿉니다.
@@ -6,6 +6,7 @@
 //   이 색은 화면에 그릴 때만 정하고 기록의 color 값은 바꾸지 않습니다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
+import StatsView from './components/StatsView.jsx';
 import DayView from './components/DayView.jsx';
 import MultiDayView from './components/MultiDayView.jsx';
 import RecordPopover from './components/RecordPopover.jsx';
@@ -22,6 +23,10 @@ import {
   colorizeBlocks, addCategory, renameCategory, recolorCategory, removeCategory, countBlocksInCategory,
   clearCategoryFromBlocks,
 } from './lib/categories.js';
+import {
+  formatPeriodTitle, shiftPeriod, periodFromRecordView, recordViewFromPeriod, changePeriodType, dayPeriod,
+  recordViewLabel, STATS_VIEW_LABELS,
+} from './lib/period.js';
 import { BREAKPOINTS } from './lib/breakpoints.js';
 import useMaxWidth from './hooks/useMaxWidth.js';
 import './App.css';
@@ -32,7 +37,9 @@ export default function App() {
   const [plans, setPlans] = useState(() => loadPlans());
   const [dayMemos, setDayMemos] = useState(initial.dayMemos);
   const [categories, setCategories] = useState(() => loadCategories());
-  const [days, setDays] = useState(() => loadView()); // 1 = 일, 7 = 주, 2~6 = 일수
+  const [days, setDays] = useState(() => loadView()); // 기록 화면 보기: 1 = 일, 7 = 주, 2~6 = 일수
+  const [mode, setMode] = useState('record'); // 'record'(기록) / 'stats'(통계). 저장하지 않음
+  const [period, setPeriod] = useState(() => dayPeriod(todayStr())); // 통계 기간 { type, start, end }. 저장하지 않음
   const [date, setDate] = useState(todayStr); // 일 화면의 날짜 / 여러 날 화면의 첫 날짜
   const [selectedId, setSelectedId] = useState(null);
   const [selectedKind, setSelectedKind] = useState('record'); // 선택한 블록이 계획('plan')인지 기록('record')인지
@@ -44,6 +51,7 @@ export default function App() {
   const [categoryEditOpen, setCategoryEditOpen] = useState(false); // '카테고리 편집' 팝업
   const resizeDraftRef = useRef(null);
   const multiRef = useRef(null);
+  const isStats = mode === 'stats';
   const isDay = days === 1;
   // 반응형: 기준 폭 이하이면 맨 바깥에 class를 붙임 (기준 숫자는 lib/breakpoints.js)
   const isStacked = useMaxWidth(BREAKPOINTS.stacked);
@@ -178,58 +186,108 @@ export default function App() {
     saveView(n);
   }
 
-  const title = isDay ? formatDayTitle(date) : formatRangeTitle(date, days);
+  // ---------- 기록 ↔ 통계 전환 (기간 유지 규칙은 lib/period.js) ----------
+  function changeMode(next) {
+    select(null);
+    if (next === 'stats') {
+      setPeriod(periodFromRecordView(days, date));
+    } else {
+      const view = recordViewFromPeriod(period, days);
+      // 통계 '일'에서 돌아오면 기록도 '일' 보기가 되고, 기록 보기라서 저장됨 (기록 일 ↔ 통계 일 규칙)
+      if (view.days !== days) changeDays(view.days);
+      setDate(view.date);
+    }
+    setMode(next);
+  }
+
+  const recordTitle = isDay ? formatDayTitle(date) : formatRangeTitle(date, days);
+
+  // 보기 선택 메뉴 (화면별로 항목이 다름)
+  const recordViewItems = [
+    { key: 'day', label: '일', selected: days === 1, onSelect: () => changeDays(1) },
+    { key: 'week', label: '주', selected: days === 7, onSelect: () => changeDays(7) },
+    {
+      key: 'days',
+      label: '일수',
+      selected: days >= 2 && days <= 6,
+      sub: [2, 3, 4, 5, 6].map((n) => ({ key: n, label: `${n}일`, selected: days === n, onSelect: () => changeDays(n) })),
+    },
+  ];
+  const changeType = (type) => setPeriod((p) => changePeriodType(p, type));
+  const statsViewItems = [
+    { key: 'day', label: STATS_VIEW_LABELS.day, selected: period.type === 'day', onSelect: () => changeType('day') },
+    { key: 'week', label: STATS_VIEW_LABELS.week, selected: period.type === 'week', onSelect: () => changeType('week') },
+    // 직접 선택: 기간 달력 (5단계에서 연결)
+    { key: 'range', label: STATS_VIEW_LABELS.range, selected: period.type === 'range', arrow: true, onSelect: () => {} },
+  ];
+
+  const headerProps = isStats
+    ? {
+        title: formatPeriodTitle(period),
+        onPrev: () => setPeriod((p) => shiftPeriod(p, -1)),
+        onNext: () => setPeriod((p) => shiftPeriod(p, 1)),
+        viewLabel: STATS_VIEW_LABELS[period.type],
+        viewItems: statsViewItems,
+      }
+    : {
+        title: recordTitle,
+        onPrev: () => goTo(addDays(date, -days)),
+        onNext: () => goTo(addDays(date, days)),
+        onToday: () => goTo(todayStr()),
+        viewLabel: recordViewLabel(days),
+        viewItems: recordViewItems,
+      };
 
   return (
     <div className={`app${isStacked ? ' is-stacked' : ''}${isHeaderTwoRows ? ' is-header-2rows' : ''}`}>
-      <Header
-        title={title}
-        onPrev={() => goTo(addDays(date, -days))}
-        onNext={() => goTo(addDays(date, days))}
-        onToday={() => goTo(todayStr())}
-        days={days}
-        onDaysChange={changeDays}
-      />
-      <main
-        className={`app-body${isDay ? ' is-day' : ''}`} // is-day: 좁은 화면(is-stacked) 규칙을 일 화면에만 적용
-        onClick={(e) => {
-          // 영역 바깥 빈 배경을 눌러도 선택 해제 (일 화면)
-          if (isDay && (e.target === e.currentTarget || e.target.classList.contains('day-view'))) select(null);
-        }}
-      >
-        {isDay ? (
-          <DayView
-            date={date}
-            plans={getRecordsForDate(shownPlans, date)}
-            records={getRecordsForDate(shownRecords, date)}
-            selectedId={selectedId}
-            selectedKind={selectedKind}
-            onSelect={(kind, id) => select(id, date, kind)}
-            onCreate={(kind, startMin, endMin) => createBlock(kind, date, startMin, endMin)}
-            onResizeMove={(kind, id, edge, minute) => resize.move(kind, id, date, edge, minute)}
-            onResizeEnd={resize.end}
-            dayMemo={getDayMemo(dayMemos, date)}
-            onDayMemoChange={(text) => setDayMemos((prev) => setDayMemo(prev, date, text))}
-          />
-        ) : (
-          <MultiDayView
-            key={days} // 보기(일수)가 바뀌면 새로 그림
-            ref={multiRef}
-            days={days}
-            date={date}
-            records={shownRecords}
-            dayMemos={dayMemos}
-            selectedId={selectedId}
-            onDateChange={setDate}
-            onSelect={(id, colDate) => select(id, colDate)}
-            onCreate={(d, s, e) => createBlock('record', d, s, e)}
-            onResizeMove={(id, d, edge, minute) => resize.move('record', id, d, edge, minute)}
-            onResizeEnd={resize.end}
-            onDayMemoChange={(d, text) => setDayMemos((prev) => setDayMemo(prev, d, text))}
-            onHorizontalScroll={() => selectedId && closePopover({ commitTime: true })}
-          />
-        )}
-      </main>
+      <Header mode={mode} onModeChange={changeMode} {...headerProps} />
+      {isStats ? (
+        <main className="app-body is-stats">
+          <StatsView records={records} categories={categories} period={period} />
+        </main>
+      ) : (
+        // 기록 화면
+        <main
+          className={`app-body${isDay ? ' is-day' : ''}`} // is-day: 좁은 화면(is-stacked) 규칙을 일 화면에만 적용
+          onClick={(e) => {
+            // 영역 바깥 빈 배경을 눌러도 선택 해제 (일 화면)
+            if (isDay && (e.target === e.currentTarget || e.target.classList.contains('day-view'))) select(null);
+          }}
+        >
+          {isDay ? (
+            <DayView
+              date={date}
+              plans={getRecordsForDate(shownPlans, date)}
+              records={getRecordsForDate(shownRecords, date)}
+              selectedId={selectedId}
+              selectedKind={selectedKind}
+              onSelect={(kind, id) => select(id, date, kind)}
+              onCreate={(kind, startMin, endMin) => createBlock(kind, date, startMin, endMin)}
+              onResizeMove={(kind, id, edge, minute) => resize.move(kind, id, date, edge, minute)}
+              onResizeEnd={resize.end}
+              dayMemo={getDayMemo(dayMemos, date)}
+              onDayMemoChange={(text) => setDayMemos((prev) => setDayMemo(prev, date, text))}
+            />
+          ) : (
+            <MultiDayView
+              key={days} // 보기(일수)가 바뀌면 새로 그림
+              ref={multiRef}
+              days={days}
+              date={date}
+              records={shownRecords}
+              dayMemos={dayMemos}
+              selectedId={selectedId}
+              onDateChange={setDate}
+              onSelect={(id, colDate) => select(id, colDate)}
+              onCreate={(d, s, e) => createBlock('record', d, s, e)}
+              onResizeMove={(id, d, edge, minute) => resize.move('record', id, d, edge, minute)}
+              onResizeEnd={resize.end}
+              onDayMemoChange={(d, text) => setDayMemos((prev) => setDayMemo(prev, d, text))}
+              onHorizontalScroll={() => selectedId && closePopover({ commitTime: true })}
+            />
+          )}
+        </main>
+      )}
 
       {/* 기록 상세 팝오버: 일 / 주 / 일수 화면 공통. 클릭한 블록 옆에 뜸 */}
       {selectedRecord && (

@@ -8,6 +8,13 @@
   border-bottom: 1px solid var(--gray-regular);
 }
 
+/* 왼쪽 묶음: 날짜 이동과 [기록 | 통계] 토글 사이 20 (피그마) */
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 /* [이전] 날짜 [다음] (간격 8) [오늘] — 요소 사이 4 */
 .header-nav {
   display: flex;
@@ -45,6 +52,31 @@
   line-height: var(--lh-body);
 }
 
+/* [기록 | 통계] 토글 (피그마 '기간 선택'): Gray/Light 바탕, 여백 4, 버튼 사이 2, 모서리 8 */
+.header-mode {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--gray-light);
+}
+
+/* 버튼: 여백 5·14, 모서리 6, 16 / 400 / Text Sub2. 선택된 쪽은 흰 배경 + Text Main */
+.header-mode-btn {
+  padding: 5px 14px;
+  border-radius: 6px;
+  font-size: 16px;
+  line-height: var(--lh-body);
+  color: var(--text-sub2);
+  white-space: nowrap;
+}
+
+.header-mode-btn.is-selected {
+  background: var(--bg-white);
+  color: var(--text-main);
+  cursor: default;
+}
+
 /* 보기 선택: Gray/Regular 테두리, 모서리 8, 여백 7·10·7·14, 15 / 400 */
 .header-view {
   display: flex;
@@ -63,7 +95,7 @@
   좁은 화면 (is-header-2rows — 기준 폭은 lib/breakpoints.js):
   날짜 글자와 보기 선택 버튼이 한 줄에 들어가지 않음 → 두 줄로 나눔
     1줄: [이전] 날짜 [다음]
-    2줄: [오늘] ………… [보기 선택]
+    2줄: [오늘] [기록 | 통계] ………… [보기 선택]  (통계 화면은 [오늘] 없음)
   (그래도 모자라면 날짜 글자 끝을 … 로 줄임)
 */
 .is-header-2rows .header {
@@ -75,6 +107,7 @@
 }
 
 /* 안의 버튼들을 헤더 줄에 직접 놓음 (줄 나눔을 위해) */
+.is-header-2rows .header-left,
 .is-header-2rows .header-nav {
   display: contents;
 }
@@ -98,7 +131,17 @@
   margin: 8px 0 0;
 }
 
-.is-header-2rows .view-menu {
+.is-header-2rows .header-mode {
   order: 6;
+  margin-top: 8px;
+}
+
+/* [오늘]이 있으면 그 뒤의 토글을 8 띄움 (헤더 gap 4 + 4) */
+.is-header-2rows .header-nav:has(.header-today) + .header-mode {
+  margin-left: 4px;
+}
+
+.is-header-2rows .view-menu {
+  order: 7;
   margin: 8px 0 0 auto; /* 오른쪽 끝으로 */
 }

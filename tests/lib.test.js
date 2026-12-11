@@ -19,6 +19,10 @@ import {
   recolorCategory, removeCategory, countBlocksInCategory, clearCategoryFromBlocks,
 } from '../src/lib/categories.js';
 import { COLOR_NAMES } from '../src/lib/colors.js';
+import {
+  mondayOf, dayPeriod, weekPeriod, rangePeriod, periodLength, shiftPeriod, formatPeriodTitle, periodFromRecordView,
+  recordViewFromPeriod, changePeriodType, periodIncludes, recordViewLabel,
+} from '../src/lib/period.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
 function fakeStorage() {
@@ -528,6 +532,49 @@ test('clearCategoryFromBlocks: c1 기록 → categoryId 키만 빠지고 업무�
   assert.equal(rb, b);
 });
 
+// ---------- 4차 3단계: 통계 기간 ----------
+test('mondayOf: 2026-12-11(금) → 2026-12-07(월)', () => assert.equal(mondayOf('2026-12-11'), '2026-12-07'));
+test('mondayOf: 2026-12-07(월) → 그대로', () => assert.equal(mondayOf('2026-12-07'), '2026-12-07'));
+test('mondayOf: 2026-12-13(일) → 2026-12-07 (일요일은 그 주의 끝)', () => assert.equal(mondayOf('2026-12-13'), '2026-12-07'));
+test('mondayOf: 2027-01-01(금) → 2026-12-28 (연도 넘김)', () => assert.equal(mondayOf('2027-01-01'), '2026-12-28'));
+test('weekPeriod: 12월 11일 → 12/07 ~ 12/13', () =>
+  assert.deepEqual(weekPeriod('2026-12-11'), { type: 'week', start: '2026-12-07', end: '2026-12-13' }));
+test('rangePeriod: 거꾸로 (12/10, 12/01) → 12/01 ~ 12/10', () =>
+  assert.deepEqual(rangePeriod('2026-12-10', '2026-12-01'), { type: 'range', start: '2026-12-01', end: '2026-12-10' }));
+test('periodLength: 12/01 ~ 12/10 → 10', () => assert.equal(periodLength(rangePeriod('2026-12-01', '2026-12-10')), 10));
+test('shiftPeriod: 일 12/06 다음 → 12/07', () => assert.equal(shiftPeriod(dayPeriod('2026-12-06'), 1).start, '2026-12-07'));
+test('shiftPeriod: 주 12/07~13 이전 → 11/30~12/06', () =>
+  assert.deepEqual(shiftPeriod(weekPeriod('2026-12-11'), -1), { type: 'week', start: '2026-11-30', end: '2026-12-06' }));
+test('shiftPeriod: 직접 선택 14일(12/01~14) 다음 → 12/15~28', () =>
+  assert.deepEqual(shiftPeriod(rangePeriod('2026-12-01', '2026-12-14'), 1), { type: 'range', start: '2026-12-15', end: '2026-12-28' }));
+test('shiftPeriod: 직접 선택 31일(12/01~31) 다음 → 2027-01-01~31 (31일 이동)', () =>
+  assert.deepEqual(shiftPeriod(rangePeriod('2026-12-01', '2026-12-31'), 1), { type: 'range', start: '2027-01-01', end: '2027-01-31' }));
+test('shiftPeriod: 직접 선택 하루 → 하루씩', () => assert.equal(shiftPeriod(rangePeriod('2026-12-05'), 1).start, '2026-12-06'));
+test('formatPeriodTitle: 하루 → "2026년 12월 6일"', () => assert.equal(formatPeriodTitle(dayPeriod('2026-12-06')), '2026년 12월 6일'));
+test('formatPeriodTitle: 같은 달 → "2026년 12월 7일 – 13일"', () =>
+  assert.equal(formatPeriodTitle(weekPeriod('2026-12-11')), '2026년 12월 7일 – 13일'));
+test('formatPeriodTitle: 달이 다름 → "2026년 11월 25일 – 12월 5일"', () =>
+  assert.equal(formatPeriodTitle(rangePeriod('2026-11-25', '2026-12-05')), '2026년 11월 25일 – 12월 5일'));
+test('formatPeriodTitle: 연도가 다름 → "2026년 12월 30일 – 2027년 1월 5일"', () =>
+  assert.equal(formatPeriodTitle(rangePeriod('2026-12-30', '2027-01-05')), '2026년 12월 30일 – 2027년 1월 5일'));
+test('formatPeriodTitle: 직접 선택 하루 → 하루 표기', () =>
+  assert.equal(formatPeriodTitle(rangePeriod('2026-12-01')), '2026년 12월 1일'));
+test('periodFromRecordView: 기록 일 12/11 → 통계 일 12/11', () =>
+  assert.deepEqual(periodFromRecordView(1, '2026-12-11'), dayPeriod('2026-12-11')));
+test('periodFromRecordView: 기록 주(12/11부터 7일) → 통계 주 12/07~13', () =>
+  assert.deepEqual(periodFromRecordView(7, '2026-12-11'), weekPeriod('2026-12-11')));
+test('periodFromRecordView: 기록 3일(12/11~) → 통계 직접 선택 12/11~13', () =>
+  assert.deepEqual(periodFromRecordView(3, '2026-12-11'), rangePeriod('2026-12-11', '2026-12-13')));
+test('recordViewFromPeriod: 통계 일 12/06 → 기록 일 12/06', () =>
+  assert.deepEqual(recordViewFromPeriod(dayPeriod('2026-12-06'), 7), { days: 1, date: '2026-12-06' }));
+test('recordViewFromPeriod: 통계 주 12/07~13, 이전 기록 보기 3일 → 3일 보기, 12/07부터', () =>
+  assert.deepEqual(recordViewFromPeriod(weekPeriod('2026-12-11'), 3), { days: 3, date: '2026-12-07' }));
+test('recordViewFromPeriod: 직접 선택 12/01~10, 이전 기록 보기 주 → 주 보기, 12/01부터', () =>
+  assert.deepEqual(recordViewFromPeriod(rangePeriod('2026-12-01', '2026-12-10'), 7), { days: 7, date: '2026-12-01' }));
+test('changePeriodType: 직접 선택 12/01~10 → 주 → 11/30~12/06', () =>
+  assert.deepEqual(changePeriodType(rangePeriod('2026-12-01', '2026-12-10'), 'week'), weekPeriod('2026-12-01')));
+test('changePeriodType: 주 12/07~13 → 일 → 12/07', () =>
+  assert.deepEqual(changePeriodType(weekPeriod('2026-12-11'), 'day'), dayPeriod('2026-12-07')));
 test('nextCategoryColor: 16색 다 쓰고 17개째 → time-02 (time-01부터 차례로 다시)', () =>
   assert.equal(nextCategoryColor([...COLOR_NAMES, 'time-01'].map((color) => ({ color })), COLOR_NAMES), 'time-02'));
 test('loadCategories: 같은 id가 두 번 저장돼 있으면 → 첫 번째만', () => {
@@ -535,3 +582,15 @@ test('loadCategories: 같은 id가 두 번 저장돼 있으면 → 첫 번째만
   s.setItem(CATEGORIES_KEY, JSON.stringify([CATS[0], { ...CATS[0], name: '중복' }]));
   assert.deepEqual(loadCategories(s), [CATS[0]]);
 });
+
+test('weekPeriod + formatPeriodTitle: 2026-12-30 → "2026년 12월 28일 – 2027년 1월 3일" (연도 넘는 주)', () =>
+  assert.equal(formatPeriodTitle(weekPeriod('2026-12-30')), '2026년 12월 28일 – 2027년 1월 3일'));
+test('periodFromRecordView: 기록 6일(2026-12-29~) → 직접 선택 12/29~2027-01-03', () =>
+  assert.deepEqual(periodFromRecordView(6, '2026-12-29'), rangePeriod('2026-12-29', '2027-01-03')));
+test('periodIncludes: 12/07~13 안에 12/13 → true, 12/14 → false', () => {
+  assert.equal(periodIncludes(weekPeriod('2026-12-11'), '2026-12-13'), true);
+  assert.equal(periodIncludes(weekPeriod('2026-12-11'), '2026-12-14'), false);
+});
+test('recordViewLabel: 1 → 일, 7 → 주, 3 → 3일', () =>
+  assert.deepEqual([1, 7, 3].map(recordViewLabel), ['일', '주', '3일']));
+
