@@ -28,6 +28,7 @@ export default function DayView({
       <div className="day-view-col" data-col-date={date} onClick={() => onSelect(kind, null)}>
         <h2 className="t-title-5 day-view-col-title">{title}</h2>
         <TimeGrid
+          kind={kind}
           records={items}
           selectedId={selectedKind === kind ? selectedId : null} // 선택 표시는 같은 종류 칸에만
           showLabel={false}

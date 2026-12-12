@@ -1,6 +1,9 @@
 // 카테고리 순수 함수. 카테고리 = { id, name, color } (color는 'time-01' ~ 'time-16' 색 이름)
 // 기록에는 선택값 categoryId만 붙습니다. 없거나, 지워진 카테고리를 가리키면 '미분류'로 봅니다.
 
+/** 미분류 색: 회색 Text/Disabled (tokens.css의 색 이름). 기록 블록과 통계 화면이 같이 씀 */
+export const UNCATEGORIZED_COLOR = 'text-disabled';
+
 /** id로 카테고리 찾기. 없으면 null (categoryId가 없거나 지워진 카테고리) */
 export function findCategory(categories, categoryId) {
   if (!categoryId) return null;
@@ -8,11 +11,13 @@ export function findCategory(categories, categoryId) {
 }
 
 /**
- * 블록에 칠할 색 이름.
- * 카테고리가 있으면 카테고리 색, 미분류면 기록에 저장된 원래 색 (기존 기록은 지금 색 그대로)
+ * 블록에 칠할 색 이름. 화면에 보여 주는 색만 정하고, 저장된 color 값은 바꾸지 않음
+ * 카테고리가 있으면 카테고리 색, 없으면 기록(kind 'record')은 미분류 회색, 계획(kind 'plan')은 저장된 원래 색
  */
-export function blockColor(record, categories) {
-  return findCategory(categories, record.categoryId)?.color ?? record.color;
+export function blockColor(block, categories, kind = 'record') {
+  const category = findCategory(categories, block.categoryId);
+  if (category) return category.color;
+  return kind === 'plan' ? block.color : UNCATEGORIZED_COLOR;
 }
 
 /** 칩을 눌렀을 때 바뀔 categoryId: 이미 선택된 칩을 다시 누르면 선택 해제(미분류 = undefined) */
@@ -24,9 +29,9 @@ export function toggleCategoryId(currentId, clickedId) {
  * 화면용 색 입히기: 각 블록의 color를 blockColor 결과로 바꾼 "새 목록". 넣은 목록은 건드리지 않음 (저장값 color 보존)
  * 색이 그대로인 블록은 원래 객체를 그대로 써서 불필요한 다시 그리기를 막음
  */
-export function colorizeBlocks(list, categories) {
+export function colorizeBlocks(list, categories, kind = 'record') {
   return list.map((item) => {
-    const color = blockColor(item, categories);
+    const color = blockColor(item, categories, kind);
     return color === item.color ? item : { ...item, color };
   });
 }

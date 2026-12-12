@@ -2,7 +2,7 @@
 // 데이터(기록, 계획, 하루 메모)·보기·날짜·선택을 여기서 관리하고, 바뀔 때마다 localStorage에 저장합니다.
 // 계획(kind 'plan')은 일 화면에만 보이고, 기록(kind 'record')과 똑같이 만들기·수정·삭제합니다.
 // 두 목록은 따로 저장되며, 블록을 고칠 때는 그 블록이 속한 목록만 바꿉니다.
-// 카테고리(4차): 블록 색은 카테고리 색을 따르고, 미분류면 기록에 저장된 원래 색을 씁니다.
+// 카테고리(4차): 블록 색은 카테고리 색을 따르고, 카테고리가 없으면 기록은 회색(미분류), 계획은 저장된 원래 색을 씁니다.
 //   이 색은 화면에 그릴 때만 정하고 기록의 color 값은 바꾸지 않습니다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
@@ -57,7 +57,7 @@ export default function App() {
   const isDay = days === 1;
   // 반응형: 기준 폭 이하이면 맨 바깥에 class를 붙임 (기준 숫자는 lib/breakpoints.js)
   const isStacked = useMaxWidth(BREAKPOINTS.stacked);
-  const isHeaderTwoRows = useMaxWidth(BREAKPOINTS.headerTwoRows);
+  const isHeaderTwoRows = useMaxWidth(isStats ? BREAKPOINTS.statsHeaderTwoRows : BREAKPOINTS.headerTwoRows);
 
   // 바뀌면 바로 저장 → 새로고침해도 그대로 남음 (임시 값은 확정 전이라 저장하지 않음)
   useEffect(() => saveRecords(records), [records]);
@@ -65,9 +65,9 @@ export default function App() {
   useEffect(() => saveDayMemos(dayMemos), [dayMemos]);
   useEffect(() => saveCategories(categories), [categories]);
 
-  // 화면용 색 입히기: 카테고리 색 → 없으면 원래 색 (저장되는 records/plans의 color는 그대로)
-  const coloredRecords = useMemo(() => colorizeBlocks(records, categories), [records, categories]);
-  const coloredPlans = useMemo(() => colorizeBlocks(plans, categories), [plans, categories]);
+  // 화면용 색 입히기: 카테고리 색 → 없으면 기록은 회색, 계획은 원래 색 (저장되는 records/plans의 color는 그대로)
+  const coloredRecords = useMemo(() => colorizeBlocks(records, categories, 'record'), [records, categories]);
+  const coloredPlans = useMemo(() => colorizeBlocks(plans, categories, 'plan'), [plans, categories]);
 
   // 화면에 보일 기록: 시간 수정 중이면 임시 값을 덮어씌워 미리보기
   // (블록 끝을 끄는 중이어도 마찬가지)
@@ -157,7 +157,7 @@ export default function App() {
     onRename: (id, name) => setCategories((prev) => renameCategory(prev, id, name)),
     onRecolor: (id, color) => setCategories((prev) => recolorCategory(prev, id, color)),
     // 삭제: 카테고리만 지우고, 그 카테고리를 쓰던 기록은 categoryId만 빼서 미분류로 (기록은 그대로)
-    // 계획은 건드리지 않음: 지워진 카테고리를 가리키는 계획은 화면에서 원래 색(미분류)으로 보임
+    // 계획은 건드리지 않음: 지워진 카테고리를 가리키는 계획은 화면에서 저장된 원래 색으로 보임
     onDelete: (id) => {
       setCategories((prev) => removeCategory(prev, id));
       setRecords((prev) => clearCategoryFromBlocks(prev, id));

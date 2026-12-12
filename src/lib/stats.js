@@ -3,7 +3,7 @@
 // 카테고리 → 업무 이름(title) 순서로 묶습니다. 계획은 통계에 넣지 않습니다.
 import { daysBetween } from './date.js';
 import { MINUTES_PER_DAY } from './time.js';
-import { findCategory } from './categories.js';
+import { findCategory, UNCATEGORIZED_COLOR } from './categories.js';
 import { periodLength } from './period.js';
 
 export const UNCATEGORIZED_NAME = '미분류';
@@ -89,7 +89,7 @@ export function computeStats(records, categories, period) {
 
 /** 카테고리 색 이름 → CSS 색. 미분류(null)는 회색 Text/Disabled */
 export function groupCssColor(color) {
-  return color ? `var(--${color})` : 'var(--text-disabled)';
+  return `var(--${color ?? UNCATEGORIZED_COLOR})`;
 }
 
 /** 분 → '18시간 40분', '7시간', '45분' (0분은 '0분') */

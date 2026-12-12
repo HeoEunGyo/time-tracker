@@ -5,6 +5,7 @@
 //
 // 블록 모양(둥근 모서리, 들임, 줄 사이 연결, 안쪽 꺾임 채움)은 piece.shape(lib/time.js의 blockShape 결과)를
 // class 이름으로 바꿔 붙이기만 하고, 실제 값·규칙은 모두 TimeRow.css에 있습니다.
+import { UNCATEGORIZED_COLOR } from '../lib/categories.js';
 import './TimeRow.css';
 
 const pct = (min) => `${(min / 60) * 100}%`;
@@ -77,7 +78,7 @@ export default function TimeRow({ hour, showLabel = true, pieces = [], onSelect 
           .map((piece) => (
             <span
               key={`${piece.recordId}-name`}
-              className={`record-name ${insetClass(piece.shape)}`}
+              className={`record-name${piece.color === UNCATEGORIZED_COLOR ? ' is-uncategorized' : ''} ${insetClass(piece.shape)}`}
               // 위치·폭은 블록과 같은 값(--from, --len)으로 TimeRow.css에서 계산. 이름이 길면 이 폭 안에서 말줄임
               style={{ '--from': pct(piece.from), '--len': pct(piece.to - piece.from) }}
             >

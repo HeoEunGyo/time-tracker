@@ -2,6 +2,7 @@
 //   왼쪽: [< 날짜 >] (기록 화면은 [오늘] 칩도) + [기록 | 통계] 토글
 //   오른쪽: 보기 선택 (메뉴 항목은 App이 화면별로 넘겨줌)
 import ViewMenu from './ViewMenu.jsx';
+import { titleParts } from '../lib/period.js';
 import chevronLeft from '../assets/icons/chevron-left-20.svg';
 import chevronRight from '../assets/icons/chevron-right-20.svg';
 import './Header.css';
@@ -22,7 +23,11 @@ export default function Header({ title, onPrev, onNext, onToday, mode, onModeCha
           <button type="button" className="header-round-btn" aria-label="이전" onClick={onPrev}>
             <img src={chevronLeft} width="20" height="20" alt="" />
           </button>
-          <h1 className="header-title">{title}</h1>
+          <h1 className="header-title">
+            {titleParts(title).map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </h1>
           <button type="button" className="header-round-btn" aria-label="다음" onClick={onNext}>
             <img src={chevronRight} width="20" height="20" alt="" />
           </button>

@@ -15,16 +15,16 @@ import {
   loadPlans, savePlans, PLANS_KEY, loadCategories, saveCategories, CATEGORIES_KEY,
 } from '../src/lib/storage.js';
 import {
-  findCategory, blockColor, toggleCategoryId, colorizeBlocks, nextCategoryColor, addCategory, renameCategory,
+  findCategory, blockColor, UNCATEGORIZED_COLOR, toggleCategoryId, colorizeBlocks, nextCategoryColor, addCategory, renameCategory,
   recolorCategory, removeCategory, countBlocksInCategory, clearCategoryFromBlocks,
 } from '../src/lib/categories.js';
 import { COLOR_NAMES } from '../src/lib/colors.js';
 import {
-  mondayOf, dayPeriod, weekPeriod, rangePeriod, periodLength, shiftPeriod, formatPeriodTitle, periodFromRecordView,
+  mondayOf, dayPeriod, weekPeriod, rangePeriod, periodLength, shiftPeriod, formatPeriodTitle, titleParts, periodFromRecordView,
   recordViewFromPeriod, changePeriodType, periodIncludes, recordViewLabel,
 } from '../src/lib/period.js';
 import { monthList, monthWeeks, daysInMonth, addMonths, nextSelection, dayMark } from '../src/lib/calendar.js';
-import { minutesInPeriod, computeStats, formatHoursMinutes, donutAngles, periodTotalMin } from '../src/lib/stats.js';
+import { minutesInPeriod, computeStats, formatHoursMinutes, donutAngles, periodTotalMin, groupCssColor } from '../src/lib/stats.js';
 
 // 테스트용 가짜 localStorage (브라우저 밖에서도 돌리기 위해)
 function fakeStorage() {
@@ -437,14 +437,22 @@ const CATS = [
 test('findCategory: categoryId 없음 → null (미분류)', () => assert.equal(findCategory(CATS, undefined), null));
 test('findCategory: 지워진 카테고리 id → null (미분류)', () => assert.equal(findCategory(CATS, 'gone'), null));
 test('findCategory: "c2" → 식사', () => assert.equal(findCategory(CATS, 'c2').name, '식사'));
-test('blockColor: 기존 기록(categoryId 없음, time-01) → time-01 그대로', () =>
-  assert.equal(blockColor({ color: 'time-01' }, CATS), 'time-01'));
+test('blockColor: 카테고리 없는 기록(저장 색 time-01) → 미분류 회색 text-disabled', () =>
+  assert.equal(blockColor({ color: 'time-01' }, CATS, 'record'), 'text-disabled'));
+test('blockColor: 카테고리 없는 계획 → 저장된 색 time-01 그대로', () =>
+  assert.equal(blockColor({ color: 'time-01' }, CATS, 'plan'), 'time-01'));
+test('blockColor: 지워진 카테고리를 가리키는 계획 → 저장된 색 time-01 그대로', () =>
+  assert.equal(blockColor({ color: 'time-01', categoryId: 'gone' }, CATS, 'plan'), 'time-01'));
+test('blockColor: 카테고리가 있는 계획 → 지금처럼 카테고리 색 time-08', () =>
+  assert.equal(blockColor({ color: 'time-01', categoryId: 'c1' }, CATS, 'plan'), 'time-08'));
+test('미분류 색: 기록 블록과 통계 화면이 같은 회색', () =>
+  assert.equal(groupCssColor(null), `var(--${UNCATEGORIZED_COLOR})`));
 test('blockColor: categoryId c1 → 카테고리 색 time-08', () =>
   assert.equal(blockColor({ color: 'time-01', categoryId: 'c1' }, CATS), 'time-08'));
 test('blockColor: 카테고리 색을 time-03으로 바꾸면 → 블록도 time-03', () =>
   assert.equal(blockColor({ color: 'time-01', categoryId: 'c1' }, [{ ...CATS[0], color: 'time-03' }]), 'time-03'));
-test('blockColor: 지워진 카테고리를 가리키는 기록 → 원래 색 time-01', () =>
-  assert.equal(blockColor({ color: 'time-01', categoryId: 'gone' }, CATS), 'time-01'));
+test('blockColor: 지워진 카테고리를 가리키는 기록 → 미분류 회색', () =>
+  assert.equal(blockColor({ color: 'time-01', categoryId: 'gone' }, CATS), 'text-disabled'));
 test('toggleCategoryId: 미분류에서 c1 클릭 → c1', () => assert.equal(toggleCategoryId(undefined, 'c1'), 'c1'));
 test('toggleCategoryId: c1에서 c2 클릭 → c2 (1개만 선택)', () => assert.equal(toggleCategoryId('c1', 'c2'), 'c2'));
 test('toggleCategoryId: c1에서 c1 다시 클릭 → undefined (미분류)', () =>
@@ -485,9 +493,14 @@ test('colorizeBlocks: 결과는 카테고리 색 time-08, 넣은 원래 목록�
   assert.equal(result[0].color, 'time-08');
   assert.equal(list[0].color, 'time-01');
 });
-test('colorizeBlocks: 미분류 블록 → 원래 객체 그대로 (===)', () => {
-  const item = rec('r1', '2026-12-02', 60, 120);
-  assert.equal(colorizeBlocks([item], CATS)[0], item);
+test('colorizeBlocks: 미분류 기록 → 화면 색만 회색, 원래 기록의 color는 그대로', () => {
+  const item = { ...rec('r1', '2026-12-02', 60, 120), color: 'time-01' };
+  assert.equal(colorizeBlocks([item], CATS, 'record')[0].color, 'text-disabled');
+  assert.equal(item.color, 'time-01');
+});
+test('colorizeBlocks: 카테고리 없는 계획 → 원래 객체 그대로 (===)', () => {
+  const item = rec('p1', '2026-12-02', 60, 120);
+  assert.equal(colorizeBlocks([item], CATS, 'plan')[0], item);
 });
 test('계획에 categoryId를 붙여 저장 → 불러오기: categoryId·color 둘 다 그대로', () => {
   const s = fakeStorage();
@@ -552,15 +565,22 @@ test('shiftPeriod: 직접 선택 14일(12/01~14) 다음 → 12/15~28', () =>
 test('shiftPeriod: 직접 선택 31일(12/01~31) 다음 → 2027-01-01~31 (31일 이동)', () =>
   assert.deepEqual(shiftPeriod(rangePeriod('2026-12-01', '2026-12-31'), 1), { type: 'range', start: '2027-01-01', end: '2027-01-31' }));
 test('shiftPeriod: 직접 선택 하루 → 하루씩', () => assert.equal(shiftPeriod(rangePeriod('2026-12-05'), 1).start, '2026-12-06'));
-test('formatPeriodTitle: 하루 → "2026년 12월 6일"', () => assert.equal(formatPeriodTitle(dayPeriod('2026-12-06')), '2026년 12월 6일'));
-test('formatPeriodTitle: 같은 달 → "2026년 12월 7일 – 13일"', () =>
-  assert.equal(formatPeriodTitle(weekPeriod('2026-12-11')), '2026년 12월 7일 – 13일'));
-test('formatPeriodTitle: 달이 다름 → "2026년 11월 25일 – 12월 5일"', () =>
-  assert.equal(formatPeriodTitle(rangePeriod('2026-11-25', '2026-12-05')), '2026년 11월 25일 – 12월 5일'));
-test('formatPeriodTitle: 연도가 다름 → "2026년 12월 30일 – 2027년 1월 5일"', () =>
-  assert.equal(formatPeriodTitle(rangePeriod('2026-12-30', '2027-01-05')), '2026년 12월 30일 – 2027년 1월 5일'));
-test('formatPeriodTitle: 직접 선택 하루 → 하루 표기', () =>
-  assert.equal(formatPeriodTitle(rangePeriod('2026-12-01')), '2026년 12월 1일'));
+test('formatPeriodTitle: 하루 → "2026년 12월 10일 (목)"', () =>
+  assert.equal(formatPeriodTitle(dayPeriod('2026-12-10')), '2026년 12월 10일 (목)'));
+test('formatPeriodTitle: 주 → "2026년 12월 7일 (월) – 13일 (일)"', () =>
+  assert.equal(formatPeriodTitle(weekPeriod('2026-12-11')), '2026년 12월 7일 (월) – 13일 (일)'));
+test('formatPeriodTitle: 직접 선택(같은 달) → "2026년 12월 1일 (화) – 10일 (목)"', () =>
+  assert.equal(formatPeriodTitle(rangePeriod('2026-12-01', '2026-12-10')), '2026년 12월 1일 (화) – 10일 (목)'));
+test('formatPeriodTitle: 달이 다름 → "2026년 11월 25일 (수) – 12월 5일 (토)"', () =>
+  assert.equal(formatPeriodTitle(rangePeriod('2026-11-25', '2026-12-05')), '2026년 11월 25일 (수) – 12월 5일 (토)'));
+test('formatPeriodTitle: 연도가 다름 → "2026년 12월 30일 (수) – 2027년 1월 5일 (화)"', () =>
+  assert.equal(formatPeriodTitle(rangePeriod('2026-12-30', '2027-01-05')), '2026년 12월 30일 (수) – 2027년 1월 5일 (화)'));
+test('formatPeriodTitle: 직접 선택 하루 → 일과 같은 형식 "2026년 12월 1일 (화)"', () =>
+  assert.equal(formatPeriodTitle(rangePeriod('2026-12-01')), '2026년 12월 1일 (화)'));
+test('titleParts: 기간 제목 → 2조각("–" 뒤에서 나눔), 하루 제목 → 1조각', () => {
+  assert.deepEqual(titleParts(formatPeriodTitle(weekPeriod('2026-12-11'))), ['2026년 12월 7일 (월) – ', '13일 (일)']);
+  assert.deepEqual(titleParts(formatPeriodTitle(dayPeriod('2026-12-10'))), ['2026년 12월 10일 (목)']);
+});
 test('periodFromRecordView: 기록 일 12/11 → 통계 일 12/11', () =>
   assert.deepEqual(periodFromRecordView(1, '2026-12-11'), dayPeriod('2026-12-11')));
 test('periodFromRecordView: 기록 주(12/11부터 7일) → 통계 주 12/07~13', () =>
@@ -585,8 +605,8 @@ test('loadCategories: 같은 id가 두 번 저장돼 있으면 → 첫 번째만
   assert.deepEqual(loadCategories(s), [CATS[0]]);
 });
 
-test('weekPeriod + formatPeriodTitle: 2026-12-30 → "2026년 12월 28일 – 2027년 1월 3일" (연도 넘는 주)', () =>
-  assert.equal(formatPeriodTitle(weekPeriod('2026-12-30')), '2026년 12월 28일 – 2027년 1월 3일'));
+test('weekPeriod + formatPeriodTitle: 2026-12-30 → "2026년 12월 28일 (월) – 2027년 1월 3일 (일)" (연도 넘는 주)', () =>
+  assert.equal(formatPeriodTitle(weekPeriod('2026-12-30')), '2026년 12월 28일 (월) – 2027년 1월 3일 (일)'));
 test('periodFromRecordView: 기록 6일(2026-12-29~) → 직접 선택 12/29~2027-01-03', () =>
   assert.deepEqual(periodFromRecordView(6, '2026-12-29'), rangePeriod('2026-12-29', '2027-01-03')));
 test('periodIncludes: 12/07~13 안에 12/13 → true, 12/14 → false', () => {

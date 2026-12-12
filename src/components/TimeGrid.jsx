@@ -10,13 +10,15 @@ import { useEffect, useRef, useState } from 'react';
 import TimeRow from './TimeRow.jsx';
 import { splitByHour, blockShape, snapTo5, formatTime, MINUTES_PER_DAY, MIN_LENGTH } from '../lib/time.js';
 import { DEFAULT_COLOR } from '../lib/colors.js';
+import { blockColor } from '../lib/categories.js';
 import './TimeGrid.css';
 
-export const NEW_RECORD_COLOR = DEFAULT_COLOR; // 드래그로 만든 새 기록의 색
+export const NEW_RECORD_COLOR = DEFAULT_COLOR; // 드래그로 만든 새 기록에 저장하는 색 (카테고리가 없는 동안 기록은 회색으로 보임)
 
+// kind: 'record'(기록) / 'plan'(계획) — 새로 끄는 동안 미리보기 색을 정할 때 씀
 // onResizeMove(id, edge, minute) → 적용될 { startMin, endMin } (마우스 옆 시간 표시용)
 // onResizeEnd(commit) → true면 저장, false면 원래 시간으로
-export default function TimeGrid({ records, selectedId, onSelect, onCreate, onResizeMove, onResizeEnd, showLabel = true }) {
+export default function TimeGrid({ kind = 'record', records, selectedId, onSelect, onCreate, onResizeMove, onResizeEnd, showLabel = true }) {
   const gridRef = useRef(null);
   const justCreated = useRef(false);
   const [drag, setDrag] = useState(null); // 새 기록 만들기: { anchor, current, lo, hi }
@@ -116,7 +118,7 @@ export default function TimeGrid({ records, selectedId, onSelect, onCreate, onRe
       startMin: Math.min(drag.anchor, drag.current),
       endMin: Math.max(drag.anchor, drag.current),
       title: '',
-      color: NEW_RECORD_COLOR,
+      color: blockColor({ color: NEW_RECORD_COLOR }, [], kind), // 놓은 뒤의 색과 같게
     });
   }
 
