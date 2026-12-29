@@ -9,6 +9,7 @@
 //                           기록·계획에는 선택값 categoryId 하나만 붙음 (없으면 미분류)
 import { sampleRecords, sampleDayMemos } from '../data/sample.js';
 import { normalizeColor } from './colors.js';
+import { hasChecklist } from './memo.js';
 
 export const RECORDS_KEY = 'timetraker.records';
 export const DAY_MEMOS_KEY = 'timetraker.dayMemos';
@@ -97,9 +98,15 @@ export function getDayMemo(memos, date) {
 }
 
 /** 그 날짜의 메모를 바꾼 "새 목록"을 돌려줍니다 (원래 목록은 건드리지 않음). 빈 글이면 목록에서 뺍니다. */
-export function setDayMemo(memos, date, text) {
+export function setDayMemo(memos, date, text, doc) {
   const others = memos.filter((memo) => memo.date !== date);
-  return text.trim() === '' ? others : [...others, { date, text }];
+  if (text.trim() === '' && !hasChecklist(doc)) return others;
+  return [...others, doc ? { date, text, doc } : { date, text }];
+}
+
+/** 그 날짜 메모의 서식 정보. 없으면 undefined */
+export function getDayMemoDoc(memos, date) {
+  return memos.find((memo) => memo.date === date)?.doc;
 }
 
 // ---------- 보기 (일/주/일수) ----------

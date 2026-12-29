@@ -34,6 +34,8 @@ export default function MultiDayView({
   onCreate,
   onResizeMove,
   onResizeEnd,
+  onMove,
+  onMoveEnd,
   onDayMemoChange,
   onHorizontalScroll,
 }) {
@@ -133,18 +135,20 @@ export default function MultiDayView({
     return map;
   }, [records]);
 
-  const memoByDate = useMemo(() => new Map(dayMemos.map((m) => [m.date, m.text])), [dayMemos]);
+  const memoByDate = useMemo(() => new Map(dayMemos.map((m) => [m.date, m])), [dayMemos]);
 
   // 콜백은 ref에 담아 두고 열에는 바뀌지 않는 함수만 넘김 → 열이 쓸데없이 다시 그려지지 않음
   const handlers = useRef();
-  handlers.current = { onSelect, onCreate, onResizeMove, onResizeEnd, onDayMemoChange };
+  handlers.current = { onSelect, onCreate, onResizeMove, onResizeEnd, onMove, onMoveEnd, onDayMemoChange };
   const stable = useMemo(
     () => ({
       select: (id, d) => handlers.current.onSelect(id, d),
       create: (d, s, e) => handlers.current.onCreate(d, s, e),
       resizeMove: (id, d, edge, minute) => handlers.current.onResizeMove(id, d, edge, minute),
       resizeEnd: (commit) => handlers.current.onResizeEnd(commit),
-      memoChange: (d, text) => handlers.current.onDayMemoChange(d, text),
+      move: (id, delta, dayShift) => handlers.current.onMove(id, delta, dayShift),
+      moveEnd: (commit) => handlers.current.onMoveEnd(commit),
+      memoChange: (d, text, doc) => handlers.current.onDayMemoChange(d, text, doc),
     }),
     []
   );
@@ -166,7 +170,7 @@ export default function MultiDayView({
           isToday={d === today}
           pieces={piecesByDate.get(d) ?? EMPTY}
           selectedId={selectedId}
-          memoText={memoByDate.get(d) ?? ''}
+          memo={memoByDate.get(d)}
           actions={stable}
         />
       );
@@ -194,7 +198,7 @@ export default function MultiDayView({
 const EMPTY = [];
 
 // 날짜 열 하나: 날짜 헤더 + 시간 격자(일 화면과 같은 TimeGrid) + 날짜별 메모
-const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, selectedId, memoText, actions }) {
+const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, selectedId, memo, actions }) {
   const sorted = useMemo(() => [...pieces].sort((a, b) => a.startMin - b.startMin), [pieces]);
 
   return (
@@ -205,6 +209,7 @@ const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, 
         <span className="multi-day-date-day">{weekdayLabel(date)}</span>
       </div>
       <TimeGrid
+        date={date}
         records={sorted}
         selectedId={selectedId}
         showLabel={false}
@@ -212,9 +217,16 @@ const DayColumn = memo(function DayColumn({ date, left, width, isToday, pieces, 
         onCreate={(s, e) => actions.create(date, s, e)}
         onResizeMove={(id, edge, minute) => actions.resizeMove(id, date, edge, minute)}
         onResizeEnd={actions.resizeEnd}
+        onMove={actions.move}
+        onMoveEnd={actions.moveEnd}
       />
       <section className="multi-day-memo">
-        <DayMemo compact value={memoText} onChange={(text) => actions.memoChange(date, text)} />
+        <DayMemo
+          compact
+          value={memo?.text ?? ''}
+          doc={memo?.doc}
+          onChange={(text, doc) => actions.memoChange(date, text, doc)}
+        />
       </section>
     </div>
   );

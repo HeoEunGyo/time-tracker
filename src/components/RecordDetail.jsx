@@ -3,6 +3,7 @@
 // 입력하는 즉시 onChange로 올려 보내서 왼쪽 블록에 바로 반영되고 저장됩니다.
 import { useEffect, useRef } from 'react';
 import CategoryChips from './CategoryChips.jsx';
+import RichMemo from './RichMemo.jsx';
 import TimeEditPopup from './TimeEditPopup.jsx';
 import { formatTimeLabel, formatDuration } from '../lib/time.js';
 import './RecordDetail.css';
@@ -82,11 +83,12 @@ export default function RecordDetail({
 
       <div className="record-detail-field record-detail-memo">
         <span className="field-label">메모</span>
-        <textarea
+        <RichMemo
+          key={record.id}
           className="field"
           value={record.memo}
-          onChange={(e) => onChange({ memo: e.target.value })}
-          placeholder="메모 입력"
+          doc={record.memoDoc}
+          onChange={(memo, memoDoc) => onChange({ memo, memoDoc })}
         />
       </div>
 

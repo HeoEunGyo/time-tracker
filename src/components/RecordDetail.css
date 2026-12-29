@@ -46,10 +46,10 @@
   line-height: var(--lh-body);
 }
 
-/* 메모 입력칸: 높이 88, 여백 12·14, 13 / 행간 1.6 */
+/* 메모 입력칸: 높이 144(서식 버튼 포함), 여백 8·10, 13 / 행간 1.6 */
 .record-detail-memo .field {
-  height: 88px;
-  padding: 12px 14px;
+  height: 144px;
+  padding: 8px 10px;
   font-size: 13px;
   line-height: 1.6;
 }

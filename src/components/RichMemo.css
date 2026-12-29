@@ -1,0 +1,94 @@
+/* 메모 서식 입력칸. 바깥 모양(배경·높이·글자 크기)은 쓰는 곳에서 정합니다 */
+.rich-memo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.rich-memo-toolbar,
+.rich-memo-colors {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rich-memo-button {
+  min-width: 28px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-sub);
+}
+
+.rich-memo-button:hover,
+.rich-memo-button.is-active {
+  background: var(--bg-regular);
+  color: var(--text-main);
+}
+
+.rich-memo-color-icon {
+  border-bottom: 3px solid;
+}
+
+.rich-memo-swatch {
+  width: 16px;
+  height: 16px;
+  margin: 0 4px;
+  border-radius: 50%;
+}
+
+/* 내용이 넘치면 칸 안에서 스크롤. 빈 곳을 눌러도 입력되게 편집 영역이 칸을 채움 */
+.rich-memo-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  cursor: text;
+}
+
+.rich-memo-content .tiptap {
+  flex: 1;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rich-memo-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--text-disabled);
+  pointer-events: none;
+}
+
+.rich-memo-content ul[data-type='taskList'] {
+  list-style: none;
+}
+
+.rich-memo-content ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.rich-memo-content ul[data-type='taskList'] li > label {
+  display: flex;
+  align-items: center;
+  height: 1.5em;
+  cursor: pointer;
+}
+
+.rich-memo-content ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rich-memo-content li[data-checked='true'] > div > p {
+  color: var(--text-disabled);
+  text-decoration: line-through;
+}

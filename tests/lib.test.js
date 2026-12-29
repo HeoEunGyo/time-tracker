@@ -1,5 +1,7 @@
 // 순수 함수 테스트. 실행: npm test
 // 각 테스트 이름이 "예시 입력 → 기대 결과" 입니다.
+import { moveRecord } from '../src/lib/time.js';
+import { textToDoc, docToText, initialDoc } from '../src/lib/memo.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -750,4 +752,30 @@ test('기록된 시간 = 카테고리별 합: 기간 경계·자정 넘김 기�
   const r = computeStats(recs, SCATS, P('2026-12-02', '2026-12-08'));
   assert.equal(r.groups.reduce((sum, g) => sum + g.minutes, 0), r.totalMin);
   assert.equal(r.totalMin, 390 + 60 + 60 + 30 + 240); // SREC의 12/05 기록(60분)은 이 주(12/02~08)에 포함됨
+});
+
+// ---------- 블록 옮기기 / 메모 서식 ----------
+const blockA = { id: 'a', date: '2026-12-30', startMin: 780, endMin: 840 };
+const blockB = { id: 'b', date: '2026-12-30', startMin: 900, endMin: 960 };
+
+test('옮기기: 길이는 그대로, 5분 단위', () => {
+  assert.deepEqual(moveRecord(blockA, 32, 0, [blockA, blockB]), { date: '2026-12-30', startMin: 810, endMin: 870 });
+});
+test('옮기기: 겹치면 null, 딱 붙는 건 가능', () => {
+  assert.equal(moveRecord(blockA, 90, 0, [blockA, blockB]), null);
+  assert.equal(moveRecord(blockA, 60, 0, [blockA, blockB]).endMin, 900);
+});
+test('옮기기: 다른 날짜로, 시작은 그 날 안', () => {
+  assert.deepEqual(moveRecord(blockA, -2000, 2, [blockA]), { date: '2027-01-01', startMin: 0, endMin: 60 });
+});
+test('메모: 예전 글은 그대로 문서가 됨', () => {
+  assert.equal(docToText(textToDoc('첫 줄\n\n셋째 줄')), '첫 줄\n\n셋째 줄');
+});
+test('메모: 글이 서식 정보와 다르면 글을 따름', () => {
+  assert.equal(docToText(initialDoc('새 글', textToDoc('옛 글'))), '새 글');
+});
+test('메모: 빈 체크리스트도 하루 메모로 남음', () => {
+  const doc = { type: 'doc', content: [{ type: 'taskList', content: [{ type: 'taskItem', content: [{ type: 'paragraph' }] }] }] };
+  assert.equal(setDayMemo([], '2026-12-30', '☐ ', doc).length, 1);
+  assert.equal(setDayMemo([], '2026-12-30', '', doc).length, 1);
 });

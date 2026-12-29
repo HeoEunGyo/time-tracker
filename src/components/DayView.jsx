@@ -18,7 +18,10 @@ export default function DayView({
   onCreate,
   onResizeMove,
   onResizeEnd,
+  onMove,
+  onMoveEnd,
   dayMemo,
+  dayMemoDoc,
   onDayMemoChange,
 }) {
   // 칸 하나: 제목 + 격자. 칸 안에서 블록이 아닌 곳을 누르면 선택 해제.
@@ -29,6 +32,7 @@ export default function DayView({
         <h2 className="t-title-5 day-view-col-title">{title}</h2>
         <TimeGrid
           kind={kind}
+          date={date}
           records={items}
           selectedId={selectedKind === kind ? selectedId : null} // 선택 표시는 같은 종류 칸에만
           showLabel={false}
@@ -36,6 +40,8 @@ export default function DayView({
           onCreate={(startMin, endMin) => onCreate(kind, startMin, endMin)}
           onResizeMove={(id, edge, minute) => onResizeMove(kind, id, edge, minute)}
           onResizeEnd={onResizeEnd}
+          onMove={(id, delta, dayShift) => onMove(kind, id, delta, dayShift)}
+          onMoveEnd={onMoveEnd}
         />
       </div>
     );
@@ -58,7 +64,7 @@ export default function DayView({
       </section>
 
       <section className="day-view-memo">
-        <DayMemo value={dayMemo} onChange={onDayMemoChange} />
+        <DayMemo key={date} value={dayMemo} doc={dayMemoDoc} onChange={onDayMemoChange} />
       </section>
     </div>
   );

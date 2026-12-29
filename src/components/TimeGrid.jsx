@@ -8,35 +8,71 @@
 // records 는 이 날짜에 보이는 조각들(getRecordsForDate 결과)입니다.
 import { useEffect, useRef, useState } from 'react';
 import TimeRow from './TimeRow.jsx';
+import useNow from '../hooks/useNow.js';
+import { todayStr, daysBetween } from '../lib/date.js';
 import { splitByHour, blockShape, snapTo5, formatTime, MINUTES_PER_DAY, MIN_LENGTH } from '../lib/time.js';
 import { DEFAULT_COLOR } from '../lib/colors.js';
 import { blockColor } from '../lib/categories.js';
 import './TimeGrid.css';
+
+const LONG_PRESS_MS = 300; // 이만큼 누르고 있으면 블록 옮기기 시작
+const PRESS_SLOP = 5; // 그 전에 이보다 많이 움직이면 꾹 누르기로 보지 않음(px)
 
 export const NEW_RECORD_COLOR = DEFAULT_COLOR; // 드래그로 만든 새 기록에 저장하는 색 (카테고리가 없는 동안 기록은 회색으로 보임)
 
 // kind: 'record'(기록) / 'plan'(계획) — 새로 끄는 동안 미리보기 색을 정할 때 씀
 // onResizeMove(id, edge, minute) → 적용될 { startMin, endMin } (마우스 옆 시간 표시용)
 // onResizeEnd(commit) → true면 저장, false면 원래 시간으로
-export default function TimeGrid({ kind = 'record', records, selectedId, onSelect, onCreate, onResizeMove, onResizeEnd, showLabel = true }) {
+export default function TimeGrid({ kind = 'record', records, selectedId, onSelect, onCreate, onResizeMove, onResizeEnd, onMove, onMoveEnd, date, showLabel = true }) {
   const gridRef = useRef(null);
   const justCreated = useRef(false);
   const [drag, setDrag] = useState(null); // 새 기록 만들기: { anchor, current, lo, hi }
   const [resize, setResize] = useState(null); // 시간 고치기: { id, edge, moved, x, y, startMin, endMin }
+  const [move, setMove] = useState(null); // 블록 옮기기: { id, origin, moved, x, y, startMin, endMin }
+  const press = useRef(null); // 꾹 누르기를 기다리는 중: { timer, x, y }
+  const now = useNow();
+  const nowMin = date === todayStr() ? now.getHours() * 60 + now.getMinutes() : null;
+
+  function cancelPress() {
+    clearTimeout(press.current?.timer);
+    press.current = null;
+  }
+  useEffect(() => cancelPress, []);
 
   /** 마우스 위치 → 그 날 00:00부터 몇 분째인지 (5분 단위) */
   function minuteAt(e) {
-    const rows = gridRef.current.querySelectorAll('.time-row-cells');
+    return snapTo5(rawMinuteAt(e, gridRef.current));
+  }
+
+  function rawMinuteAt(e, grid) {
+    const rows = grid.querySelectorAll('.time-row-cells');
     const first = rows[0].getBoundingClientRect();
     const hour = Math.floor((e.clientY - first.top) / first.height);
     if (hour < 0) return 0;
     if (hour > 23) return MINUTES_PER_DAY;
     const ratio = Math.min(Math.max((e.clientX - first.left) / first.width, 0), 1);
-    return snapTo5(hour * 60 + ratio * 60);
+    return hour * 60 + ratio * 60;
+  }
+
+  /** 옮기는 중 마우스가 있는 곳 → { dayShift, minute }. 날짜 칸 사이 틈처럼 알 수 없는 곳이면 null */
+  function spotAt(e) {
+    const col = document
+      .elementsFromPoint(e.clientX, e.clientY)
+      .map((el) => el.closest('[data-col-date]'))
+      .find(Boolean);
+    const own = gridRef.current.closest('[data-col-date]');
+    if (!col && own?.classList.contains('multi-day-col')) return null;
+    const otherDay = col && date && col.dataset.colDate !== date;
+    const grid = otherDay ? col.querySelector('.time-grid') : gridRef.current;
+    return {
+      dayShift: otherDay ? daysBetween(date, col.dataset.colDate) : 0,
+      minute: Math.min(rawMinuteAt(e, grid), MINUTES_PER_DAY - 1),
+    };
   }
 
   function handlePointerDown(e) {
     if (e.button !== 0) return;
+    justCreated.current = false;
 
     // 1) 기록 블록의 시작/끝 핸들 → 시간 고치기 시작
     const handle = e.target.closest('[data-handle]');
@@ -47,7 +83,26 @@ export default function TimeGrid({ kind = 'record', records, selectedId, onSelec
       return;
     }
 
-    // 2) 빈 칸 → 새 기록 만들기 시작
+    // 2) 블록을 꾹 누름 → 옮기기 시작
+    const block = e.target.closest('.record-block, .record-link');
+    if (block && onMove) {
+      const { pointerId, clientX: x, clientY: y } = e;
+      const id = block.dataset.recordId;
+      const origin = Math.min(rawMinuteAt(e, gridRef.current), MINUTES_PER_DAY - 1);
+      cancelPress();
+      press.current = {
+        x,
+        y,
+        timer: setTimeout(() => {
+          press.current = null;
+          gridRef.current.setPointerCapture(pointerId);
+          setMove({ id, origin, moved: false, x, y });
+        }, LONG_PRESS_MS),
+      };
+      return;
+    }
+
+    // 3) 빈 칸 → 새 기록 만들기 시작
     if (!onCreate || e.target.closest('.record-block, .record-link')) return; // 블록·연결 조각 위는 제외
     const anchor = minuteAt(e);
     // 이미 있는 기록 안에서는 시작하지 않음
@@ -55,11 +110,24 @@ export default function TimeGrid({ kind = 'record', records, selectedId, onSelec
     // 앞뒤 기록 사이까지만 늘어날 수 있음 (겹침 금지)
     const lo = Math.max(0, ...records.filter((r) => r.endMin <= anchor).map((r) => r.endMin));
     const hi = Math.min(MINUTES_PER_DAY, ...records.filter((r) => r.startMin >= anchor).map((r) => r.startMin));
-    setDrag({ anchor, current: anchor, lo, hi });
+    setDrag({ anchor, current: anchor, lo, hi, x: e.clientX, y: e.clientY });
     gridRef.current.setPointerCapture(e.pointerId);
   }
 
   function handlePointerMove(e) {
+    if (press.current) {
+      if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > PRESS_SLOP) cancelPress();
+      return;
+    }
+    if (move) {
+      // 거의 안 움직였으면 아직 옮기지 않음
+      if (!move.moved && Math.hypot(e.clientX - move.x, e.clientY - move.y) <= PRESS_SLOP) return;
+      const spot = spotAt(e);
+      const result = spot && onMove(move.id, spot.minute - move.origin, spot.dayShift);
+      // 겹치는 자리면 마지막으로 놓을 수 있었던 자리에 머묾
+      setMove({ ...move, ...result, moved: true, x: e.clientX, y: e.clientY });
+      return;
+    }
     if (resize) {
       const result = onResizeMove(resize.id, resize.edge, minuteAt(e));
       if (result) setResize({ ...resize, ...result, moved: true, x: e.clientX, y: e.clientY });
@@ -67,10 +135,18 @@ export default function TimeGrid({ kind = 'record', records, selectedId, onSelec
     }
     if (!drag) return;
     const current = Math.min(Math.max(minuteAt(e), drag.lo), drag.hi);
-    if (current !== drag.current) setDrag({ ...drag, current });
+    setDrag({ ...drag, current, x: e.clientX, y: e.clientY });
   }
 
   function handlePointerUp(e) {
+    cancelPress(); // 짧게 누름 → 보통 클릭
+    if (move) {
+      setMove(null);
+      justCreated.current = true;
+      if (move.moved) onMoveEnd(true);
+      else onSelect?.(move.id);
+      return;
+    }
     if (resize) {
       setResize(null);
       justCreated.current = true; // 바로 뒤따르는 click을 막음 (드래그했으면 팝오버를 열지 않음)
@@ -95,16 +171,20 @@ export default function TimeGrid({ kind = 'record', records, selectedId, onSelec
   }
 
   // 시간 고치는 중 Esc → 취소하고 원래 시간으로 (팝오버의 Esc 닫기보다 먼저 받아서 여기서 끝냄)
-  const resizing = !!resize;
-  const latestEnd = useRef(onResizeEnd);
-  latestEnd.current = onResizeEnd;
+  const resizing = !!resize || !!move;
+  const latestEnd = useRef();
+  latestEnd.current = () => {
+    if (resize) onResizeEnd(false);
+    else onMoveEnd?.(false);
+    setResize(null);
+    setMove(null);
+  };
   useEffect(() => {
     if (!resizing) return undefined;
     function handleKeyDown(e) {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      setResize(null);
-      latestEnd.current(false);
+      latestEnd.current();
     }
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
@@ -134,7 +214,8 @@ export default function TimeGrid({ kind = 'record', records, selectedId, onSelec
         recordId: record.id,
         title: record.title,
         color: record.color,
-        selected: record.id === selectedId || record.id === '__new__' || record.id === resize?.id,
+        selected: record.id === selectedId || record.id === '__new__' || record.id === resize?.id || record.id === move?.id,
+        moving: record.id === move?.id,
         isFirst: index === 0,
         shape: shapes[index],
         // 핸들: 기록의 진짜 시작/끝이 이 날짜에 있을 때만 (자정을 넘어 이어지는 쪽 끝에는 없음)
@@ -144,15 +225,32 @@ export default function TimeGrid({ kind = 'record', records, selectedId, onSelec
     });
   }
 
+  const active = (resize?.moved && resize) || (move?.moved && move);
+  let tip = active && active.startMin !== undefined ? active : null;
+  if (drag && Math.abs(drag.current - drag.anchor) >= MIN_LENGTH) {
+    tip = {
+      x: drag.x,
+      y: drag.y,
+      startMin: Math.min(drag.anchor, drag.current),
+      endMin: Math.max(drag.anchor, drag.current),
+    };
+  }
+
   return (
     <div
-      className={`time-grid${drag ? ' is-dragging' : ''}${resize ? ' is-resizing' : ''}`}
+      className={`time-grid${drag ? ' is-dragging' : ''}${resize ? ' is-resizing' : ''}${move ? ' is-moving' : ''}`}
       ref={gridRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerLeave={cancelPress}
       onPointerCancel={() => {
+        cancelPress();
         setDrag(null);
+        if (move) {
+          setMove(null);
+          onMoveEnd(false);
+        }
         if (resize) {
           setResize(null);
           onResizeEnd(false);
@@ -166,13 +264,20 @@ export default function TimeGrid({ kind = 'record', records, selectedId, onSelec
       }}
     >
       {piecesByHour.map((pieces, hour) => (
-        <TimeRow key={hour} hour={hour} pieces={pieces} onSelect={onSelect} showLabel={showLabel} />
+        <TimeRow
+          key={hour}
+          hour={hour}
+          pieces={pieces}
+          onSelect={onSelect}
+          showLabel={showLabel}
+          nowMin={nowMin !== null && Math.floor(nowMin / 60) === hour ? nowMin % 60 : null}
+        />
       ))}
 
-      {/* 시간 고치는 중: 마우스 옆에 바뀌는 시간 (예: 13:00 – 15:30) */}
-      {resize?.moved && (
-        <div className="time-grid-tip" style={{ left: resize.x + 12, top: resize.y + 16 }}>
-          {formatTime(resize.startMin)} – {formatTime(resize.endMin)}
+      {/* 만들기·고치기·옮기기 중: 마우스 옆에 시간 (예: 13:00 – 15:30) */}
+      {tip && (
+        <div className="time-grid-tip" style={{ left: tip.x + 12, top: tip.y + 16 }}>
+          {formatTime(tip.startMin)} – {formatTime(tip.endMin)}
         </div>
       )}
     </div>

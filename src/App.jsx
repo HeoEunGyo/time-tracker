@@ -15,9 +15,9 @@ import RecordDetail from './components/RecordDetail.jsx';
 import CategoryEditor from './components/CategoryEditor.jsx';
 import { NEW_RECORD_COLOR } from './components/TimeGrid.jsx';
 import { addDays, daysBetween, formatDayTitle, formatRangeTitle, formatMonthDay, weekdayLabel, todayStr } from './lib/date.js';
-import { getRecordsForDate, isOverlap, resizeRecord, MINUTES_PER_DAY } from './lib/time.js';
+import { getRecordsForDate, isOverlap, resizeRecord, moveRecord, MINUTES_PER_DAY } from './lib/time.js';
 import {
-  initStorage, saveRecords, loadPlans, savePlans, saveDayMemos, getDayMemo, setDayMemo, loadView, saveView, createId,
+  initStorage, saveRecords, loadPlans, savePlans, saveDayMemos, getDayMemo, getDayMemoDoc, setDayMemo, loadView, saveView, createId,
   loadCategories, saveCategories,
 } from './lib/storage.js';
 import {
@@ -52,6 +52,9 @@ export default function App() {
   const [resizeDraft, setResizeDraft] = useState(null);
   const [categoryEditOpen, setCategoryEditOpen] = useState(false); // '카테고리 편집' 팝업
   const resizeDraftRef = useRef(null);
+  // 블록을 꾹 눌러 옮기는 중인 임시 값 { id, kind, date, startMin, endMin }. 놓으면 저장, Esc면 버림
+  const [moveDraft, setMoveDraft] = useState(null);
+  const moveDraftRef = useRef(null);
   const multiRef = useRef(null);
   const isStats = mode === 'stats';
   const isDay = days === 1;
@@ -71,13 +74,13 @@ export default function App() {
 
   // 화면에 보일 기록: 시간 수정 중이면 임시 값을 덮어씌워 미리보기
   // (블록 끝을 끄는 중이어도 마찬가지)
-  const drafts = [timeDraft, resizeDraft].filter(Boolean);
+  const drafts = [timeDraft, resizeDraft, moveDraft].filter(Boolean);
   // 임시 값은 같은 종류 목록에만 덮어씌움
   const withDrafts = (list, kind) => {
     const mine = drafts.filter((d) => d.kind === kind);
     if (!mine.length) return list;
     return list.map((item) =>
-      mine.reduce((r, d) => (d.id === r.id ? { ...r, startMin: d.startMin, endMin: d.endMin } : r), item)
+      mine.reduce((r, d) => (d.id === r.id ? { ...r, date: d.date ?? r.date, startMin: d.startMin, endMin: d.endMin } : r), item)
     );
   };
   const shownRecords = withDrafts(coloredRecords, 'record');
@@ -148,6 +151,30 @@ export default function App() {
       if (commit && draft) updateBlock(draft.kind, draft.id, { startMin: draft.startMin, endMin: draft.endMin });
       resizeDraftRef.current = null;
       setResizeDraft(null);
+    },
+  };
+
+  // 블록 옮기기. deltaMin = 누른 곳에서 움직인 분, dayShift = 옮겨 간 날짜 칸 수
+  const moving = {
+    move(kind, id, deltaMin, dayShift) {
+      const list = listOf(kind);
+      const record = list.find((r) => r.id === id); // 옮기기 전 원래 블록 기준
+      if (!record) return null;
+      const next = moveRecord(record, deltaMin, dayShift, list);
+      if (!next) return null; // 겹치는 자리
+      if (selectedId) select(null); // 옮기는 동안 상세 창은 닫음
+      const draft = { id, kind, ...next };
+      moveDraftRef.current = draft;
+      setMoveDraft(draft);
+      return draft;
+    },
+    end(commit) {
+      const draft = moveDraftRef.current;
+      if (commit && draft) {
+        updateBlock(draft.kind, draft.id, { date: draft.date, startMin: draft.startMin, endMin: draft.endMin });
+      }
+      moveDraftRef.current = null;
+      setMoveDraft(null);
     },
   };
 
@@ -275,8 +302,11 @@ export default function App() {
               onCreate={(kind, startMin, endMin) => createBlock(kind, date, startMin, endMin)}
               onResizeMove={(kind, id, edge, minute) => resize.move(kind, id, date, edge, minute)}
               onResizeEnd={resize.end}
+              onMove={moving.move}
+              onMoveEnd={moving.end}
               dayMemo={getDayMemo(dayMemos, date)}
-              onDayMemoChange={(text) => setDayMemos((prev) => setDayMemo(prev, date, text))}
+              dayMemoDoc={getDayMemoDoc(dayMemos, date)}
+              onDayMemoChange={(text, doc) => setDayMemos((prev) => setDayMemo(prev, date, text, doc))}
             />
           ) : (
             <MultiDayView
@@ -292,7 +322,9 @@ export default function App() {
               onCreate={(d, s, e) => createBlock('record', d, s, e)}
               onResizeMove={(id, d, edge, minute) => resize.move('record', id, d, edge, minute)}
               onResizeEnd={resize.end}
-              onDayMemoChange={(d, text) => setDayMemos((prev) => setDayMemo(prev, d, text))}
+              onMove={(id, delta, dayShift) => moving.move('record', id, delta, dayShift)}
+              onMoveEnd={moving.end}
+              onDayMemoChange={(d, text, doc) => setDayMemos((prev) => setDayMemo(prev, d, text, doc))}
               onHorizontalScroll={() => selectedId && closePopover({ commitTime: true })}
             />
           )}

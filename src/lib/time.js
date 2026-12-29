@@ -261,3 +261,17 @@ export function resizeRecord(record, edge, targetMin, records) {
   );
   return { startMin: record.startMin, endMin: clamp(target, lo, hi) };
 }
+
+/**
+ * 블록을 꾹 눌러 옮길 때 적용될 시간. 길이는 그대로, 이동량은 5분 단위.
+ *  - deltaMin: 누른 곳에서 마우스가 움직인 시간(분), dayShift: 옮겨 간 날짜 칸 수
+ *  - 시작 시간은 그 날짜 00:00~23:55 안에 머묾 (끝은 자정을 넘을 수 있음)
+ * 다른 블록과 겹치면 null. 예) 13:00~14:00 을 +32분 → 13:30~14:30
+ */
+export function moveRecord(record, deltaMin, dayShift, records) {
+  const length = record.endMin - record.startMin;
+  const moved = record.startMin + snapTo5(deltaMin);
+  const startMin = Math.min(Math.max(moved, 0), MINUTES_PER_DAY - SNAP_STEP);
+  const next = { date: addDays(record.date, dayShift), startMin, endMin: startMin + length };
+  return isOverlap({ ...record, ...next }, records) ? null : next;
+}

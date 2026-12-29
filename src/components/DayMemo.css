@@ -9,10 +9,6 @@
 .day-memo-input {
   flex: 1;
   min-height: 200px;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
   font-size: 14px;
   line-height: var(--lh-body);
   color: var(--text-main);
@@ -35,4 +31,13 @@
 .day-memo--compact .day-memo-input {
   min-height: 0;
   font-size: 13px;
+}
+
+/* 날짜 칸 메모: 서식 버튼은 입력 중일 때만 보임 (자리는 비워 둬서 글이 밀리지 않음) */
+.day-memo--compact .rich-memo-toolbar {
+  visibility: hidden;
+}
+
+.day-memo--compact .day-memo-input:focus-within .rich-memo-toolbar {
+  visibility: visible;
 }

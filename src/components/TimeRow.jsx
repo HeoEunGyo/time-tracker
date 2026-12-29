@@ -23,7 +23,7 @@ function shapeClass(shape) {
   return [insetClass(shape), ...corners].filter(Boolean).join(' ');
 }
 
-export default function TimeRow({ hour, showLabel = true, pieces = [], onSelect }) {
+export default function TimeRow({ hour, showLabel = true, pieces = [], onSelect, nowMin = null }) {
   return (
     <div className="time-row">
       {showLabel && <span className="time-row-label">{String(hour).padStart(2, '0')}</span>}
@@ -38,7 +38,7 @@ export default function TimeRow({ hour, showLabel = true, pieces = [], onSelect 
             e.stopPropagation(); // 빈 칸 클릭(선택 해제)으로 번지지 않게
             onSelect?.(piece.recordId);
           };
-          const selected = piece.selected ? ' is-selected' : '';
+          const selected = `${piece.selected ? ' is-selected' : ''}${piece.moving ? ' is-moving' : ''}`;
           const link = piece.shape?.link;
           return [
             <div
@@ -71,6 +71,9 @@ export default function TimeRow({ hour, showLabel = true, pieces = [], onSelect 
             )),
           ];
         })}
+
+        {/* 지금 시각 선 (오늘 칸에만) */}
+        {nowMin !== null && <span className="time-now" style={{ left: pct(nowMin) }} />}
 
         {/* 업무 이름은 막대와 따로 그려서 투명도가 적용되지 않게 함 (피그마와 동일) */}
         {pieces
