@@ -1,6 +1,7 @@
 // '카테고리 편집' 팝업 (피그마 105:10164 '카테고리 상세 (+편집 클릭 시)')
 // 기록 상세 팝오버의 '+ 편집' 칩을 누르면 팝오버 오른쪽에 뜹니다 (자리가 없으면 왼쪽).
 //  - 행: 색 점(누르면 색상 팝업) / 이름(눌러서 바로 수정) / 휴지통(누르면 삭제 확인)
+//  - 행 왼쪽 손잡이: 잡고 위아래로 끌면 순서 바꾸기. 놓으면 저장, Esc면 취소
 //  - 마지막 행 '내용 입력': Enter → 새 카테고리 추가, 입력칸은 비워진 채 맨 아래 유지
 //  - 닫기: [완료] 버튼, 바깥 클릭, Esc (모두 같음). 닫힐 때 수정 중인 이름·입력 중인 새 이름도 저장
 // 수정·추가·삭제는 할 때마다 바로 App의 카테고리 목록에 반영 → 바로 저장됩니다.
@@ -18,16 +19,19 @@ const GAP = 20; // 기록 상세 팝오버와 편집 팝업 사이 (피그마 �
 const NEW_ROW = 'new'; // 색상 팝업을 '내용 입력' 행에서 열었을 때의 표시
 
 // categories: 카테고리 목록
-// onAdd(name, color), onRename(id, name), onRecolor(id, color), onDelete(id)
+// onAdd(name, color), onRename(id, name), onRecolor(id, color), onDelete(id), onMove(id, toIndex)
 // countRecords(id): 그 카테고리를 쓰는 기록 수 (휴지통을 누른 순간 셈)
 // onClose: 팝업 닫기
-export default function CategoryEditor({ categories, onAdd, onRename, onRecolor, onDelete, countRecords, onClose }) {
+export default function CategoryEditor({ categories, onAdd, onRename, onRecolor, onDelete, onMove, countRecords, onClose }) {
   const popRef = useRef(null);
   const [editing, setEditing] = useState(null); // 이름 수정 중 { id, text, original }
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(null); // '내용 입력' 행에서 고른 색. null이면 기본 색
   const [colorFor, setColorFor] = useState(null); // 색상 팝업 { id | NEW_ROW, rect: 누른 점 위치 }
   const [confirm, setConfirm] = useState(null); // 삭제 확인 { id, count, rect: 누른 행 위치 }
+  const listRef = useRef(null);
+  // 순서 바꾸는 중 { id, from, to, startY, dy, height }. 놓기 전까지는 행을 옮겨 보여 주기만 함
+  const [drag, setDrag] = useState(null);
 
   const defaultColor = newColor ?? nextCategoryColor(categories, COLOR_NAMES);
 
@@ -83,6 +87,55 @@ export default function CategoryEditor({ categories, onAdd, onRename, onRecolor,
     return () => window.removeEventListener('resize', place);
   });
 
+  // ---------- 순서 바꾸기 ----------
+  /** 목록 맨 위에서 잰 마우스 높이 (끄는 동안 화면이 스크롤돼도 어긋나지 않게) */
+  const yInList = (e) => e.clientY - listRef.current.getBoundingClientRect().top;
+
+  function startDrag(e, id, from) {
+    if (e.button !== 0 || drag) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const height = e.currentTarget.closest('.category-editor-row').offsetHeight;
+    setDrag({ id, from, to: from, startY: yInList(e), dy: 0, height });
+  }
+
+  function moveDrag(e) {
+    if (!drag) return;
+    // 첫 행 ~ 마지막 카테고리 행 사이에서만 움직임 ('내용 입력' 행 아래로는 못 감)
+    const min = -drag.from * drag.height;
+    const max = (categories.length - 1 - drag.from) * drag.height;
+    const dy = Math.min(Math.max(yInList(e) - drag.startY, min), max);
+    setDrag({ ...drag, dy, to: drag.from + Math.round(dy / drag.height) });
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    setDrag(null);
+    if (drag.to !== drag.from) onMove(drag.id, drag.to);
+  }
+
+  // 끄는 중 Esc → 순서 바꾸기만 취소 (팝업의 Esc 닫기보다 먼저 받아서 여기서 끝냄)
+  const dragging = !!drag;
+  useEffect(() => {
+    if (!dragging) return undefined;
+    function handleKeyDown(e) {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setDrag(null);
+    }
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [dragging]);
+
+  /** 끄는 동안 행이 보일 위치: 잡은 행은 마우스를 따라가고, 지나친 행은 한 칸씩 비켜 줌 */
+  function rowStyle(id, index) {
+    if (!drag) return undefined;
+    if (id === drag.id) return { transform: `translateY(${drag.dy}px)` };
+    let shift = 0;
+    if (index > drag.from && index <= drag.to) shift = -drag.height;
+    if (index < drag.from && index >= drag.to) shift = drag.height;
+    return { transform: `translateY(${shift}px)` };
+  }
+
   function openColor(id, e) {
     setColorFor({ id, rect: e.currentTarget.getBoundingClientRect() });
   }
@@ -105,9 +158,21 @@ export default function CategoryEditor({ categories, onAdd, onRename, onRecolor,
       <div className="category-editor floating-card" ref={popRef} role="dialog" aria-label="카테고리 편집">
         <h3 className="category-editor-title">카테고리 편집</h3>
 
-        <ul className="category-editor-list">
-          {categories.map((category) => (
-            <li key={category.id} className="category-editor-row">
+        <ul className={`category-editor-list${drag ? ' is-sorting' : ''}`} ref={listRef}>
+          {categories.map((category, index) => (
+            <li
+              key={category.id}
+              className={`category-editor-row${drag?.id === category.id ? ' is-dragging' : ''}`}
+              style={rowStyle(category.id, index)}
+            >
+              <span
+                className="category-editor-handle"
+                title="끌어서 순서 바꾸기"
+                onPointerDown={(e) => startDrag(e, category.id, index)}
+                onPointerMove={moveDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={() => setDrag(null)}
+              />
               <button
                 type="button"
                 className="category-editor-dot"

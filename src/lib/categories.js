@@ -26,6 +26,16 @@ export function toggleCategoryId(currentId, clickedId) {
 }
 
 /**
+ * 카테고리를 바꿀 때 업무 칸에 들어갈 글. nextId가 undefined면 선택 해제
+ *  - 업무가 비어 있거나 직전 카테고리 이름 그대로일 때만 새 카테고리 이름으로 (해제면 빈 글)
+ *  - 직접 적은 업무 이름은 그대로 둠
+ */
+export function titleForCategory(title, categories, currentId, nextId) {
+  const isAuto = title.trim() === '' || title === findCategory(categories, currentId)?.name;
+  return isAuto ? findCategory(categories, nextId)?.name ?? '' : title;
+}
+
+/**
  * 화면용 색 입히기: 각 블록의 color를 blockColor 결과로 바꾼 "새 목록". 넣은 목록은 건드리지 않음 (저장값 color 보존)
  * 색이 그대로인 블록은 원래 객체를 그대로 써서 불필요한 다시 그리기를 막음
  */
@@ -62,6 +72,16 @@ export function renameCategory(categories, id, name) {
 /** 색 바꾸기 */
 export function recolorCategory(categories, id, color) {
   return categories.map((category) => (category.id === id ? { ...category, color } : category));
+}
+
+/** 순서 바꾸기: id 카테고리를 toIndex(0부터) 자리로. 범위를 넘으면 맨 앞/맨 뒤, 자리가 같거나 없는 id면 목록 그대로 */
+export function moveCategory(categories, id, toIndex) {
+  const from = categories.findIndex((category) => category.id === id);
+  const to = Math.min(Math.max(toIndex, 0), categories.length - 1);
+  if (from < 0 || from === to) return categories;
+  const next = categories.filter((category) => category.id !== id);
+  next.splice(to, 0, categories[from]);
+  return next;
 }
 
 /** 카테고리 지우기 (목록에서만 뺌. 기록 쪽은 clearCategoryFromBlocks로 따로 비움) */

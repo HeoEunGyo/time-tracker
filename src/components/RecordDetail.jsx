@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import CategoryChips from './CategoryChips.jsx';
 import RichMemo from './RichMemo.jsx';
 import TimeEditPopup from './TimeEditPopup.jsx';
+import { titleForCategory } from '../lib/categories.js';
 import { formatTimeLabel, formatDuration } from '../lib/time.js';
 import './RecordDetail.css';
 
@@ -76,7 +77,10 @@ export default function RecordDetail({
         <CategoryChips
           categories={categories}
           value={record.categoryId}
-          onChange={(categoryId) => onChange({ categoryId })}
+          // 업무가 비었거나 직전 카테고리 이름 그대로면 업무도 함께 바뀜
+          onChange={(categoryId) =>
+            onChange({ categoryId, title: titleForCategory(record.title, categories, record.categoryId, categoryId) })
+          }
           onEdit={onEditCategories}
         />
       </div>

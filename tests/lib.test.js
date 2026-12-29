@@ -18,7 +18,7 @@ import {
 } from '../src/lib/storage.js';
 import {
   findCategory, blockColor, UNCATEGORIZED_COLOR, toggleCategoryId, colorizeBlocks, nextCategoryColor, addCategory, renameCategory,
-  recolorCategory, removeCategory, countBlocksInCategory, clearCategoryFromBlocks,
+  recolorCategory, removeCategory, countBlocksInCategory, clearCategoryFromBlocks, moveCategory, titleForCategory,
 } from '../src/lib/categories.js';
 import { COLOR_NAMES } from '../src/lib/colors.js';
 import {
@@ -548,6 +548,51 @@ test('clearCategoryFromBlocks: c1 기록 → categoryId 키만 빠지고 업무�
   assert.equal('categoryId' in ra, false);
   assert.equal(rb, b);
 });
+
+// ---------- 카테고리 순서 바꾸기 ----------
+const ORDER = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, color: 'time-01' }));
+const ids = (list) => list.map((c) => c.id).join('');
+test('moveCategory: abcd에서 a를 2번 자리로 → bcad', () => assert.equal(ids(moveCategory(ORDER, 'a', 2)), 'bcad'));
+test('moveCategory: abcd에서 d를 맨 앞으로 → dabc', () => assert.equal(ids(moveCategory(ORDER, 'd', 0)), 'dabc'));
+test('moveCategory: 범위를 넘으면 맨 앞/맨 뒤', () => {
+  assert.equal(ids(moveCategory(ORDER, 'b', 99)), 'acdb');
+  assert.equal(ids(moveCategory(ORDER, 'b', -5)), 'bacd');
+});
+test('moveCategory: 같은 자리·없는 id → 목록 그대로', () => {
+  assert.equal(moveCategory(ORDER, 'b', 1), ORDER);
+  assert.equal(moveCategory(ORDER, 'gone', 0), ORDER);
+});
+test('moveCategory: 원래 목록과 카테고리 내용은 그대로', () => {
+  const moved = moveCategory(ORDER, 'a', 3);
+  assert.equal(ids(ORDER), 'abcd');
+  assert.equal(moved[3], ORDER[0]);
+});
+test('moveCategory: 바꾼 순서를 저장 → 불러오기 하면 같은 순서', () => {
+  const s = fakeStorage();
+  saveCategories(moveCategory(ORDER, 'a', 2), s);
+  assert.equal(ids(loadCategories(s)), 'bcad');
+});
+
+// ---------- 카테고리 선택 → 업무 이름 자동 입력 (c1 집중시간, c2 식사) ----------
+test('titleForCategory: 빈 업무 + c1 선택 → "집중시간"', () => {
+  assert.equal(titleForCategory('', CATS, undefined, 'c1'), '집중시간');
+  assert.equal(titleForCategory('  ', CATS, undefined, 'c1'), '집중시간');
+});
+test('titleForCategory: "집중시간"(c1) → c2 선택 → "식사"', () =>
+  assert.equal(titleForCategory('집중시간', CATS, 'c1', 'c2'), '식사'));
+test('titleForCategory: 직접 적은 "보고서" → 선택·변경·해제 모두 그대로', () => {
+  assert.equal(titleForCategory('보고서', CATS, undefined, 'c1'), '보고서');
+  assert.equal(titleForCategory('보고서', CATS, 'c1', 'c2'), '보고서');
+  assert.equal(titleForCategory('보고서', CATS, 'c1', undefined), '보고서');
+});
+test('titleForCategory: 자동 입력 뒤 고친 "집중시간 1부" → 그대로', () =>
+  assert.equal(titleForCategory('집중시간 1부', CATS, 'c1', 'c2'), '집중시간 1부'));
+test('titleForCategory: 직전 카테고리가 아닌 다른 카테고리 이름("식사")은 직접 적은 것으로 봄', () =>
+  assert.equal(titleForCategory('식사', CATS, undefined, 'c1'), '식사'));
+test('titleForCategory: "집중시간"(c1) 선택 해제 → 빈 글', () =>
+  assert.equal(titleForCategory('집중시간', CATS, 'c1', undefined), ''));
+test('titleForCategory: 지워진 카테고리를 가리키던 블록 → 적힌 업무는 그대로', () =>
+  assert.equal(titleForCategory('옛 이름', CATS, 'gone', 'c1'), '옛 이름'));
 
 // ---------- 4차 3단계: 통계 기간 ----------
 test('mondayOf: 2026-12-11(금) → 2026-12-07(월)', () => assert.equal(mondayOf('2026-12-11'), '2026-12-07'));

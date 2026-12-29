@@ -49,6 +49,48 @@
   padding: 10px 14px;
   border-bottom: 1px solid var(--gray-light);
   background: var(--bg-white);
+  position: relative;
+}
+
+/* 드래그 손잡이: 행 왼쪽 여백(14) 안에 점 6개. 색 점·이름 위치는 그대로, 잡는 영역은 20px */
+.category-editor-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 20px;
+  cursor: grab;
+  touch-action: none; /* 터치로 끌 때 화면이 스크롤되지 않게 */
+  user-select: none;
+}
+
+.category-editor-handle::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 4px;
+  width: 6px;
+  height: 12px;
+  background: radial-gradient(circle, var(--text-disabled) 1px, transparent 1.4px) 0 0 / 3px 4px;
+}
+
+/* 끄는 중: 다른 행은 부드럽게 비켜 주고, 잡은 행은 위에 떠 보임 */
+.category-editor-list.is-sorting {
+  user-select: none;
+}
+
+.category-editor-list.is-sorting .category-editor-row:not(.is-dragging) {
+  transition: transform 0.15s;
+}
+
+.category-editor-row.is-dragging {
+  z-index: 1;
+  border-radius: 8px;
+  box-shadow: var(--shadow-menu);
+}
+
+.category-editor-row.is-dragging .category-editor-handle {
+  cursor: grabbing;
 }
 
 /* 색 점 16 */

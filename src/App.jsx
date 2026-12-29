@@ -22,7 +22,7 @@ import {
 } from './lib/storage.js';
 import {
   colorizeBlocks, addCategory, renameCategory, recolorCategory, removeCategory, countBlocksInCategory,
-  clearCategoryFromBlocks,
+  clearCategoryFromBlocks, moveCategory,
 } from './lib/categories.js';
 import {
   formatPeriodTitle, shiftPeriod, periodFromRecordView, recordViewFromPeriod, changePeriodType, dayPeriod,
@@ -183,6 +183,7 @@ export default function App() {
     onAdd: (name, color) => setCategories((prev) => addCategory(prev, { id: createId('c'), name, color })),
     onRename: (id, name) => setCategories((prev) => renameCategory(prev, id, name)),
     onRecolor: (id, color) => setCategories((prev) => recolorCategory(prev, id, color)),
+    onMove: (id, toIndex) => setCategories((prev) => moveCategory(prev, id, toIndex)),
     // 삭제: 카테고리만 지우고, 그 카테고리를 쓰던 기록은 categoryId만 빼서 미분류로 (기록은 그대로)
     // 계획은 건드리지 않음: 지워진 카테고리를 가리키는 계획은 화면에서 저장된 원래 색으로 보임
     onDelete: (id) => {
